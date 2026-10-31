@@ -6,12 +6,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Visualizer } from "./Visualizer.js";
+import { Atmosphere } from "./Atmosphere.js";
+import { CityEffects } from "./CityEffects.js";
 
 // ─── Scene ────────────────────────────────────────────────────────────────────
 const container = document.getElementById("canvas-container");
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1e2e);
-scene.fog = new THREE.Fog(0x1a1e2e, 120, 700);
 
 const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 2000);
 camera.position.set(0, 60, 120);
@@ -23,27 +23,20 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-const sun = new THREE.DirectionalLight(0xfff4e0, 1.1);
-sun.position.set(60, 120, 60); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { near:1, far:800, left:-250, right:250, top:250, bottom:-250 });
-scene.add(sun);
-const fill = new THREE.DirectionalLight(0x8ab4f8, 0.4);
-fill.position.set(-60, 30, -60); scene.add(fill);
-
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000,1000), new THREE.MeshLambertMaterial({ color:0x0d1117 }));
-ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
-const grid = new THREE.GridHelper(1000, 200, 0x1f2937, 0x1f2937);
-grid.position.y = 0.05; scene.add(grid);
+// Sky, stars, ground grid, lights and bloom live in Atmosphere; motion in CityEffects
+const atmosphere = new Atmosphere(scene, camera, renderer, container);
+const effects = new CityEffects(scene);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.07;
 controls.screenSpacePanning = false; controls.minDistance = 3; controls.maxDistance = 1000;
 controls.maxPolarAngle = Math.PI / 2.05;
+controls.autoRotateSpeed = 0.35;
 
 // ─── Visualizer ───────────────────────────────────────────────────────────────
 const visualizer = new Visualizer(scene);
+let cityRoot = null;        // THREE.Group returned by the last visualisation
+let cityInfo = null;        // { center, radius } of the current city
 
 // ─── Raycasting state ─────────────────────────────────────────────────────────
 const raycaster = new THREE.Raycaster();
@@ -110,12 +103,11 @@ function addGlowOverlay(targetMesh, color, scene) {
     depthWrite: false,
   });
   const glow = new THREE.Mesh(geo, mat);
-  // Copy world transform
-  targetMesh.updateWorldMatrix(true, false);
-  glow.applyMatrix4(targetMesh.matrixWorld);
-  glow.scale.multiplyScalar(1.08);
+  // Attach as a child so the glow follows the mesh if it moves
+  glow.scale.setScalar(1.08);
   glow.userData.isGlowOverlay = true;
-  scene.add(glow);
+  glow.userData.fx = true;
+  targetMesh.add(glow);
   return glow;
 }
 
@@ -143,6 +135,7 @@ function applyHover(mesh) {
   if (mesh === hoveredMesh) return;
   clearHover();
   hoveredMesh = mesh;
+  effects.highlight(mesh);
   if (mesh === selectedMesh) return; // already selected, don't double-glow
   getBuildingMeshes(mesh).forEach(m => {
     const g = addGlowOverlay(m, HOVER_COLOR, scene);
@@ -153,6 +146,7 @@ function applyHover(mesh) {
 function clearHover() {
   removeGlowMeshes(hoverGlowMeshes);
   hoveredMesh = null;
+  effects.highlight(null);
 }
 
 function applySelection(mesh) {
@@ -193,7 +187,11 @@ const showError   = (msg) => { errorEl.textContent="⚠ "+msg; errorEl.classList
 const showInfo    = (msg) => { infoEl.querySelector("p").textContent=msg; infoEl.classList.remove("hidden"); };
 const updateStats = (metrics,fc) => {
   if (!metrics) return;
-  statsEl.innerHTML=`<span>📁 Files: <b>${fc}</b></span><span>🏛 Classes: <b>${metrics.classCount}</b></span><span>⚙ Methods: <b>${metrics.methodCount}</b></span><span>🔥 Max Cx: <b>${metrics.maxComplexity}</b></span>`;
+  const fx = effects.stats();
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  statsEl.innerHTML=`<span>📁 Files: <b>${fc}</b></span><span>🏛 Classes: <b>${metrics.classCount}</b></span><span>⚙ Methods: <b>${metrics.methodCount}</b></span><span>🔥 Max Cx: <b>${metrics.maxComplexity}</b></span>`
+    + (fx.tallest ? `<span class="stat-extra">🏙 Tallest: <b>${esc(fx.tallest)}</b></span>` : "")
+    + (fx.mostComplex && fx.mostComplex !== fx.tallest ? `<span class="stat-extra">🌶 Most complex: <b>${esc(fx.mostComplex)}</b></span>` : "");
   statsEl.classList.remove("hidden");
 };
 
@@ -826,7 +824,7 @@ function buildFilterPanel() {
 }
 function applyFilters() {
   scene.traverse(obj=>{
-    if (!obj.userData) return;
+    if (!obj.userData || obj.userData.fx) return;
     const ud=obj.userData; let vis=true;
     if (ud.isBuilding&&ud.node){const t=ud.node.type;if(t==="abstractClass"&&!FILTERS.abstractClass.active)vis=false;else if(t==="interface"&&!FILTERS.interfaces.active)vis=false;else if(t==="class"&&!FILTERS.classes.active)vis=false;}
     if (ud.isFloorGroup&&!FILTERS.methods.active) vis=false;
@@ -951,20 +949,36 @@ function flyTo(mesh) {
   animateCam(camera.position.clone(),controls.target.clone(),
     new THREE.Vector3(center.x+dist*.55,center.y+dist*.45,center.z+dist*.55),center);
 }
-function fitCamera() {
-  const viz=visualizer.getCurrentVisualization(); if(!viz) return;
-  const box=new THREE.Box3().setFromObject(viz); if(box.isEmpty()) return;
-  const center=box.getCenter(new THREE.Vector3());
-  const size=box.getSize(new THREE.Vector3());
-  const dist=Math.max(size.x,size.y,size.z)*2.0;
-  animateCam(camera.position.clone(),controls.target.clone(),
-    new THREE.Vector3(center.x+dist*.65,center.y+dist*.55,center.z+dist*.65),center);
+function fitCamera(intro) {
+  if(!cityInfo) return;
+  const {center,radius}=cityInfo;
+  const dist=Math.max(radius*1.6,30);
+  const end=new THREE.Vector3(center.x+dist*.65,center.y+dist*.55,center.z+dist*.65);
+  if(intro){
+    // Swoop in from high above, swinging round a quarter turn on the way
+    camera.position.set(center.x-dist*1.6,dist*2.4,center.z+dist*1.2);
+    controls.target.copy(center);
+    animateCam(camera.position.clone(),center.clone(),end,center,2600,true);
+  } else {
+    animateCam(camera.position.clone(),controls.target.clone(),end,center);
+  }
 }
-function animateCam(sp,st,ep,et) {
-  let t=0; const N=50;
-  const tick=()=>{t++;const k=t<N?(t/N<.5?2*(t/N)**2:-1+(4-2*(t/N))*(t/N)):1;
-    camera.position.lerpVectors(sp,ep,k);controls.target.lerpVectors(st,et,k);controls.update();
-    if(t<N) requestAnimationFrame(tick);};
+let camAnimId=0, camAnimating=false;
+function animateCam(sp,st,ep,et,duration=850,arc=false) {
+  const id=++camAnimId; const t0=performance.now();
+  controls.autoRotate=false; camAnimating=true;
+  const pos=new THREE.Vector3();
+  const tick=()=>{
+    if(id!==camAnimId) return; // superseded by a newer camera move
+    const u=Math.min((performance.now()-t0)/duration,1);const k=u<.5?4*u**3:1-(-2*u+2)**3/2;
+    controls.target.lerpVectors(st,et,k);
+    pos.lerpVectors(sp,ep,k);
+    if(arc){ // orbit around the target while descending
+      const a=(1-k)*Math.PI*0.5;
+      pos.sub(controls.target).applyAxisAngle(new THREE.Vector3(0,1,0),a).add(controls.target);
+    }
+    camera.position.copy(pos);controls.update();
+    if(u<1) requestAnimationFrame(tick); else camAnimating=false;};
   requestAnimationFrame(tick);
 }
 
@@ -1134,6 +1148,7 @@ renderer.domElement.addEventListener("dblclick", () => {
 
 function doHoverRaycast() {
   if(insideViewActive){ hideTooltip(); return; }  // inside building — no city hover
+  if(effects.isRising) return;                    // city still building itself
   if(!clickMeshes.length) return;
   raycaster.setFromCamera(mouse,camera);
   // Check lines
@@ -1183,8 +1198,14 @@ function runViz(files){
       const result=visualizer.visualizeFiles(files,{viewMode:"city",layoutMode:"grouped"});
       if(result.success){
         showInfo(`🌆 ${files.length} file${files.length!==1?"s":""} — entire workspace`);
+        cityRoot=result.visualization;
+        cityInfo=cityRoot?effects.attach(cityRoot,clock.getElapsedTime()):null;
+        if(cityInfo) atmosphere.setCityBounds(cityInfo.center,cityInfo.radius);
+        effects.setNight(atmosphere.mode==="night");
         updateStats(result.metrics,result.filesProcessed);
-        collectClickMeshes(); applyFilters(); fitCamera();
+        collectClickMeshes(); applyFilters(); fitCamera(firstCity); firstCity=false;
+        minimap.fit();
+        lastInteraction=clock.getElapsedTime();
       } else { showError(result.error||"Visualization failed"); showInfo("No OOP structures found."); }
     } catch(err){ console.error("Code City viz error:",err); showError(err.message); }
     finally{ hideLoading(); }
@@ -1198,15 +1219,120 @@ window.addEventListener("resize",()=>{
   camera.aspect=container.clientWidth/container.clientHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(container.clientWidth,container.clientHeight);
+  atmosphere.resize(container.clientWidth,container.clientHeight);
 });
+
+// ─── Day / night + auto-orbit controls ───────────────────────────────────────
+const clock = new THREE.Clock();
+let firstCity = true;
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem("codecity."+k); return v===null?d:v; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem("codecity."+k,v); }catch(e){} },
+};
+let autoOrbitEnabled = store.get("autoOrbit","1")==="1";
+let lastInteraction = 0;
+const IDLE_ORBIT_AFTER = 10; // seconds without input before the camera starts drifting
+
+const sceneControls = document.createElement("div");
+sceneControls.id = "scene-controls";
+sceneControls.innerHTML = `
+  <button id="btn-theme" title="Toggle day / night"></button>
+  <button id="btn-orbit" title="Slowly orbit when idle"></button>
+  <button id="btn-home" title="Fly back to the whole city">⌂ Overview</button>`;
+document.getElementById("container").appendChild(sceneControls);
+const btnTheme = document.getElementById("btn-theme");
+const btnOrbit = document.getElementById("btn-orbit");
+
+function setTheme(mode){
+  atmosphere.setTheme(mode);
+  effects.setNight(mode==="night");
+  document.body.dataset.scene = mode;
+  btnTheme.textContent = mode==="night" ? "☀ Day" : "🌙 Night";
+  store.set("theme",mode);
+}
+function setAutoOrbit(on){
+  autoOrbitEnabled = on;
+  if(!on) controls.autoRotate=false;
+  btnOrbit.textContent = on ? "⟳ Orbit: on" : "⟳ Orbit: off";
+  btnOrbit.classList.toggle("active",on);
+  store.set("autoOrbit",on?"1":"0");
+}
+btnTheme.addEventListener("click",()=>setTheme(atmosphere.mode==="night"?"day":"night"));
+btnOrbit.addEventListener("click",()=>setAutoOrbit(!autoOrbitEnabled));
+document.getElementById("btn-home").addEventListener("click",()=>{ clearSelection(); fitCamera(false); });
+setTheme(store.get("theme","night"));
+setAutoOrbit(autoOrbitEnabled);
+
+const markInteraction=()=>{ lastInteraction=clock.getElapsedTime(); controls.autoRotate=false; };
+["pointerdown","wheel","keydown"].forEach(ev=>renderer.domElement.addEventListener(ev,markInteraction,{passive:true}));
+window.addEventListener("keydown",markInteraction);
+
+// ─── Minimap (top-down view of the whole city, click to jump) ────────────────
+const minimap = (() => {
+  const SIZE = 150;
+  const el = document.createElement("div");
+  el.id = "minimap";
+  el.innerHTML = `<div class="mm-title">Map</div><div class="mm-view"></div>`;
+  document.getElementById("container").appendChild(el);
+  const view = el.querySelector(".mm-view");
+  const cam = new THREE.OrthographicCamera(-1,1,1,-1,1,2000);
+  cam.up.set(0,0,-1);
+  let half = 50;
+  function fit(){
+    if(!cityInfo){ el.classList.add("hidden"); return; }
+    el.classList.remove("hidden");
+    half = Math.max(cityInfo.radius*1.05, 20);
+    cam.left=-half; cam.right=half; cam.top=half; cam.bottom=-half;
+    cam.position.set(cityInfo.center.x, 800, cityInfo.center.z);
+    cam.lookAt(cityInfo.center.x, 0, cityInfo.center.z);
+    cam.updateProjectionMatrix();
+  }
+  function toWorld(px,py){
+    return new THREE.Vector3(cam.position.x+(px/SIZE*2-1)*half, 0, cam.position.z+(py/SIZE*2-1)*half);
+  }
+  view.addEventListener("click",e=>{
+    const r=view.getBoundingClientRect();
+    const tgt=toWorld(e.clientX-r.left,e.clientY-r.top);
+    const offset=camera.position.clone().sub(controls.target);
+    markInteraction();
+    animateCam(camera.position.clone(),controls.target.clone(),tgt.clone().add(offset),tgt);
+  });
+  function render(){
+    if(!cityInfo || el.classList.contains("hidden")) return;
+    const r=view.getBoundingClientRect(), c=renderer.domElement.getBoundingClientRect();
+    const x=r.left-c.left, y=c.bottom-r.bottom;
+    const fog=scene.fog, sky=atmosphere.skyGroup.visible, beam=effects.fxGroup.visible;
+    scene.fog=null; atmosphere.skyGroup.visible=false; effects.fxGroup.visible=false;
+    renderer.setScissorTest(true);
+    renderer.setScissor(x,y,r.width,r.height);
+    renderer.setViewport(x,y,r.width,r.height);
+    renderer.render(scene,cam);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0,0,c.width,c.height);
+    scene.fog=fog; atmosphere.skyGroup.visible=sky; effects.fxGroup.visible=beam;
+    // Camera marker: dot for where you're looking, line towards the camera
+    const tx=(controls.target.x-cam.position.x)/half, tz=(controls.target.z-cam.position.z)/half;
+    const d=camera.position.clone().sub(controls.target);
+    el.style.setProperty("--mx",((tx+1)/2*100)+"%");
+    el.style.setProperty("--my",((tz+1)/2*100)+"%");
+    el.style.setProperty("--ang",Math.atan2(-d.x,d.z)+"rad");
+  }
+  el.classList.add("hidden");
+  return { fit, render };
+})();
 
 // ─── Render loop ──────────────────────────────────────────────────────────────
 function animate(){
   requestAnimationFrame(animate);
   if(!insideViewActive){
+    const now=clock.getElapsedTime();
+    if(autoOrbitEnabled && cityInfo && !effects.isRising && !camAnimating && !selectedMesh && now-lastInteraction>IDLE_ORBIT_AFTER) controls.autoRotate=true;
     controls.update();
+    effects.update(now);
+    atmosphere.update(now);
     if(++hoverTick%3===0) doHoverRaycast();
-    renderer.render(scene,camera);
+    atmosphere.render();
+    minimap.render();
   }
 }
 
