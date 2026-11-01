@@ -474,36 +474,8 @@ export class CodeParser {
 
     // Detect object instantiation
     this.detectObjectInstantiation(ast, code, 'python');
-
-    this.markPythonInterfaces(ast);
-
+    
     return ast;
-  }
-
-  /**
-   * Python has no `interface` keyword. Its equivalents are a typing.Protocol class, or an
-   * ABC whose methods are all @abstractmethod with no state of its own — treat those as interfaces.
-   */
-  markPythonInterfaces(ast) {
-    const visit = (node) => {
-      (node.children || []).forEach((c) => {
-        if (c && (c.type === "class" || c.type === "abstractClass")) {
-          const methods = (c.children || []).filter((m) => m.type === "method");
-          const bases = c.inherits || [];
-          const isProtocol = bases.some((b) => /(^|\.)Protocol(\[|$)/.test(b));
-          const pureAbstract = c.type === "abstractClass" && methods.length > 0 &&
-            methods.every((m) => m.isAbstract) && !(c.members || []).length;
-          if (isProtocol || pureAbstract) {
-            c.type = "interface";
-            methods.forEach((m) => { m.isAbstract = true; });
-          }
-          // ABC / Protocol / object are language plumbing, not head offices
-          c.inherits = bases.filter((b) => !/^(abc\.)?ABC$|^(abc\.)?ABCMeta$|^metaclass\s*=|^object$|(^|\.)Protocol(\[.*)?$/.test(b));
-          visit(c);
-        }
-      });
-    };
-    visit(ast);
   }
 
   parsePHP(code) {

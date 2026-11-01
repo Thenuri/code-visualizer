@@ -241,18 +241,6 @@ export class Visualizer {
       return null;
     };
 
-    // A class that lists an interface among its parents is IMPLEMENTING it (holding a licence),
-    // not inheriting from a head office. C# (`: IFoo`), PHP (implements) and Python (ABC/Protocol)
-    // all put interfaces in the same list as the base class, so move them across here.
-    for (const classNode of ast.children) {
-      if (!classNode || (classNode.type !== "class" && classNode.type !== "abstractClass")) continue;
-      const parents = classNode.inherits || [];
-      const licences = parents.filter((n) => findClass(n)?.type === "interface");
-      if (!licences.length) continue;
-      classNode.implements = [...new Set([...(classNode.implements || []), ...licences])];
-      classNode.inherits = parents.filter((n) => !licences.includes(n));
-    }
-
     for (const classNode of ast.children) {
       if (
         !classNode ||

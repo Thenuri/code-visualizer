@@ -4,38 +4,6 @@
  */
 import * as THREE from "three";
 
-// Windows show who may enter a department (method) — the story's encapsulation, at a glance:
-//   public    → big clear windows on every side: anyone can look in
-//   protected → frosted glass: light gets through, but you can't see inside
-//   private   → no windows at all: a closed back office
-// Shared materials, so day/night can relight every window at once (see CityEffects.setNight).
-export const WINDOW_GLASS = {
-  public: new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  protected: new THREE.MeshBasicMaterial({ color: 0xe8eef6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
-};
-
-// One window (frame + pane) drawn into a small tile that repeats across each wall.
-// A mipmapped texture blurs smoothly into a soft glow from far away, where hundreds of
-// tiny separate window meshes would flicker and sparkle as the camera moves.
-let windowTile = null;
-function getWindowTile() {
-  if (windowTile) return windowTile;
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d");
-  g.fillStyle = "#2b2f38";                 // frame (dark — barely tinted by the glass colour)
-  g.fillRect(8, 13, 48, 38);
-  g.fillStyle = "#ffffff";                 // pane (takes the glass colour: day blue / night warm)
-  g.fillRect(11, 16, 42, 32);
-  windowTile = new THREE.CanvasTexture(c);
-  windowTile.wrapS = windowTile.wrapT = THREE.RepeatWrapping;
-  windowTile.colorSpace = THREE.SRGBColorSpace;
-  windowTile.anisotropy = 8;
-  WINDOW_GLASS.public.map = WINDOW_GLASS.protected.map = windowTile;
-  WINDOW_GLASS.public.needsUpdate = WINDOW_GLASS.protected.needsUpdate = true;
-  return windowTile;
-}
-
 export class CodeCityVisualizer {
   constructor(scene) {
     this.scene = scene;
@@ -244,13 +212,11 @@ export class CodeCityVisualizer {
       methodNode.isInherited === true ||
       methodNode.inheritedFrom === true ||
       methodNode.inheritedFromClass;
-    // A constructor always sets up its own company — that's not renovating head office's department
-    const isCtor = methodNode.isConstructor || methodNode.type === "constructor";
-    const isOverride = !isCtor && (
+    const isOverride =
       parentMethodNames.has(methodNode.name) ||
       !!methodNode.overrides ||
       (Array.isArray(methodNode.modifiers) &&
-        methodNode.modifiers.includes("override")));
+        methodNode.modifiers.includes("override"));
 
     if (explicitInheritedFlag && !isOverride) {
       return {
@@ -1102,28 +1068,14 @@ export class CodeCityVisualizer {
     const totalFloorHeight = floorHeight + complexityHeight + lineCountHeight;
     const baseHeight = 1.5;
     const separatorHeight = 0.5; // Increased separator height for better floor distinction
-    // Departments this branch gets free from head office (and head office's head office…):
-    // see-through "ghost" floors in the family colour, stacked at the bottom of the branch
-    const inheritedFloors = this.getInheritedMethods(classNode);
-    const GHOST_H = 3.0;
-    const ghostStack = inheritedFloors.length * (GHOST_H + separatorHeight);
     const totalHeight =
       baseHeight +
-      ghostStack +
       numFloors * totalFloorHeight +
       (numFloors - 1) * separatorHeight;
     // Store dimensions for composition annex sizing
     buildingGroup.userData._width = width;
     buildingGroup.userData._depth = depth;
     buildingGroup.userData._totalHeight = totalHeight;
-
-    // An interface is a licence, not a company: a plaque on a pedestal listing the departments
-    // every holder must run. Each holder wears the same plaque by its front door.
-    if (classNode.type === "interface") {
-      this.buildLicencePlaque(buildingGroup, classNode, width, depth);
-      this.cityGroup.add(buildingGroup);
-      return buildingGroup;
-    }
 
     // Type always determines body color so you can read class/abstract/interface at a glance.
     // Family membership is shown via roof shape+color, horizontal stripes, and shared platform —
@@ -1162,18 +1114,28 @@ export class CodeCityVisualizer {
         classNode,
       );
 
+      const stripeMaterial = new THREE.MeshBasicMaterial({
+        color: familyStyle.stripeColor,
+        transparent: false,
+        opacity: 1.0,
+      });
+      for (let i = 0; i < 3; i++) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 1.01, 0.18, depth * 1.01),
+          stripeMaterial,
+        );
+        stripe.position.y = baseHeight + ((i + 1) * totalHeight) / 4;
+        stripe.userData.inheritanceFamilyStripe = true;
+        stripe.userData.indicatorType = "inheritance-stripe";
+        stripe.userData.node = classNode;
+        stripe.userData.familyRoot = familyStyle._rootName || null;
+        buildingGroup.add(stripe);
+      }
     }
-
-    // Inherited (ghost) floors first: the branch is built on top of head office's departments
-    let ghostY = baseHeight;
-    inheritedFloors.forEach(({ method, from }) => {
-      this.addInheritedFloor(buildingGroup, method, from, classNode, width, depth, GHOST_H, ghostY, familyStyle);
-      ghostY += GHOST_H + separatorHeight;
-    });
 
     // Floors (methods and control structures)
     if (classNode.children && classNode.children.length > 0) {
-      let currentY = baseHeight + ghostStack;
+      let currentY = baseHeight;
       let floorCount = 0;
 
       for (const child of classNode.children) {
@@ -1235,7 +1197,7 @@ export class CodeCityVisualizer {
           width,
           depth,
           floorHeight,
-          baseHeight + ghostStack,
+          baseHeight,
         );
         buildingGroup.add(emptyFloor);
       }
@@ -1245,18 +1207,10 @@ export class CodeCityVisualizer {
         width,
         depth,
         floorHeight,
-        baseHeight + ghostStack,
+        baseHeight,
       );
       buildingGroup.add(emptyFloor);
     }
-
-    // A franchise template (abstract class) never opens for business: it stands in scaffolding
-    if (classNode.type === "abstractClass" || classNode.isAbstract) {
-      this.addScaffolding(buildingGroup, width, depth);
-    }
-
-    // Licences this company holds: matching plaques by the front door
-    if ((classNode.implements || []).length) this.addLicencePlates(buildingGroup, classNode, width, depth, baseHeight);
 
     // Add class members as small structures around building
     if (classNode.members && classNode.members.length > 0) {
@@ -1575,17 +1529,15 @@ export class CodeCityVisualizer {
       height,
       depth * 0.95,
     );
-    // An abstract method is an empty, see-through floor: the space is reserved, nothing is built yet
-    const hollow = !!methodNode.isAbstract;
     const floorMaterial = new THREE.MeshPhongMaterial({
       color: floorColor,
       emissive: floorColor,
       emissiveIntensity: 0.35,
-      transparent: hollow, opacity: hollow ? 0.16 : 1.0, depthWrite: !hollow, shininess: 60,
+      transparent: false, opacity: 1.0, shininess: 60,
     });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.position.y = yPosition + height / 2;
-    floor.castShadow = !hollow;
+    floor.castShadow = true;
     floor.receiveShadow = true;
     floor.userData.node = methodNode; // Enable click-to-code for floor mesh
     floor.userData.isMainFloorMesh = true; // Mark as the main floor mesh for positioning
@@ -1594,6 +1546,167 @@ export class CodeCityVisualizer {
     floor.userData.ownerClassName = ownerClassNode?.name || null;
     floor.userData.parentClassName = inheritanceInfo.parentName || null;
     floorGroup.add(floor);
+
+    // Inheritance marker strip/icon on method floors:
+    // - Blue: inherited marker semantics (from parent signature)
+    // - Orange: overridden marker
+    // - Child-defined: no marker
+    if (inheritanceInfo.markerType === "override") {
+      const markerStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.9, 0.18, 0.2),
+        new THREE.MeshBasicMaterial({
+          color: 0xff8800,
+          emissive: 0xff8800,
+          emissiveIntensity: 1.6,
+        }),
+      );
+      markerStrip.position.set(0, yPosition + height / 2 + 0.15, depth / 2 + 0.45);
+      markerStrip.userData.inheritanceMethodMarker = true;
+      markerStrip.userData.markerType = "override";
+      markerStrip.userData.node = methodNode;
+      markerStrip.userData.ownerClassName = ownerClassNode?.name || null;
+      markerStrip.userData.parentClassName = inheritanceInfo.parentName || null;
+      floorGroup.add(markerStrip);
+
+      const markerIcon = new THREE.Mesh(
+        new THREE.ConeGeometry(0.25, 0.55, 6),
+        new THREE.MeshBasicMaterial({
+          color: 0xff8800,
+          emissive: 0xff8800,
+          emissiveIntensity: 2.0,
+          depthTest: false,
+        }),
+      );
+      markerIcon.position.set(-width / 2 + 0.65, yPosition + height / 2 + 0.6, depth / 2 + 0.32);
+      markerIcon.userData.inheritanceMethodMarker = true;
+      markerIcon.userData.markerType = "override";
+      markerIcon.userData.node = methodNode;
+      markerIcon.userData.ownerClassName = ownerClassNode?.name || null;
+      markerIcon.userData.parentClassName = inheritanceInfo.parentName || null;
+      floorGroup.add(markerIcon);
+    } else if (inheritanceInfo.markerType === "inherited") {
+      const markerStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.9, 0.16, 0.2),
+        new THREE.MeshBasicMaterial({
+          color: 0x00aaff,
+          emissive: 0x00aaff,
+          emissiveIntensity: 1.4,
+        }),
+      );
+      markerStrip.position.set(0, yPosition + height / 2 + 0.15, depth / 2 + 0.45);
+      markerStrip.userData.inheritanceMethodMarker = true;
+      markerStrip.userData.markerType = "inherited";
+      markerStrip.userData.node = methodNode;
+      markerStrip.userData.ownerClassName = ownerClassNode?.name || null;
+      markerStrip.userData.parentClassName = inheritanceInfo.parentName || null;
+      floorGroup.add(markerStrip);
+
+      const markerIcon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.35, 0.35, 0.35),
+        new THREE.MeshBasicMaterial({
+          color: 0x00aaff,
+          emissive: 0x00aaff,
+          emissiveIntensity: 2.0,
+          depthTest: false,
+        }),
+      );
+      markerIcon.position.set(-width / 2 + 0.65, yPosition + height / 2 + 0.6, depth / 2 + 0.32);
+      markerIcon.userData.inheritanceMethodMarker = true;
+      markerIcon.userData.markerType = "inherited";
+      markerIcon.userData.node = methodNode;
+      markerIcon.userData.ownerClassName = ownerClassNode?.name || null;
+      markerIcon.userData.parentClassName = inheritanceInfo.parentName || null;
+      floorGroup.add(markerIcon);
+    }
+
+    // Access marker style for encapsulation (line-free)
+    if (methodNode.access) {
+      console.log(
+        `🔵 Creating access modifier: ${methodNode.access}, color:`,
+        this.getAccessModifierColor(methodNode.access).toString(16),
+      );
+      const accessColor = this.getAccessModifierColor(methodNode.access);
+      let accessGeometry;
+
+      // Different shapes for different access levels - VISIBLE SIZE
+      if (methodNode.access === "public") {
+        accessGeometry = new THREE.SphereGeometry(1.0, 16, 16); // Green sphere
+      } else if (methodNode.access === "protected") {
+        accessGeometry = new THREE.TetrahedronGeometry(1.2); // Yellow pyramid
+      } else if (methodNode.access === "private") {
+        accessGeometry = new THREE.OctahedronGeometry(1.0); // Red octahedron
+      } else {
+        accessGeometry = new THREE.SphereGeometry(1.0, 16, 16); // Default sphere
+      }
+
+      const accessIndicator = new THREE.Mesh(
+        accessGeometry,
+        new THREE.MeshBasicMaterial({
+          color: accessColor,
+          emissive: accessColor,
+          emissiveIntensity: 3.5, // Extremely bright
+          transparent: false,
+          opacity: 1.0,
+          depthTest: false, // Render on top
+        }),
+      );
+      // Position HIGH ABOVE the floor in the front-right corner for maximum visibility
+      const xPos = width / 2 - 1.5;
+      const yPos = yPosition + height / 2 + 2.5; // Much higher
+      const zPos = depth / 2 - 1.5;
+      accessIndicator.position.set(xPos, yPos, zPos);
+      accessIndicator.renderOrder = 999; // Render last (on top)
+
+      console.log(`   ✅ Access indicator positioned at:`, {
+        x: xPos,
+        y: yPos,
+        z: zPos,
+      });
+
+      accessIndicator.userData.node = methodNode;
+      accessIndicator.userData.oopConcept = "encapsulation";
+      accessIndicator.userData.indicatorType = `access-${methodNode.access || "public"}`;
+      accessIndicator.userData.ownerClassName = ownerClassNode?.name || null;
+      floorGroup.add(accessIndicator);
+
+      console.log(
+        `   ✅ Access indicator added to floorGroup. FloorGroup has ${floorGroup.children.length} children`,
+      );
+    }
+
+    // Add polymorphism override indicator - simple marker
+    const hasOverride = methodNode.overrides || methodNode.modifiers?.includes('override');
+    if (hasOverride) {
+      // POLYMORPHISM OVERRIDE: large teal upward ARROW SIGN sticking up from floor edge.
+      // Unmissable from across the city. Arrow points UP = this method overrides parent.
+      const teal = new THREE.MeshBasicMaterial({ color: 0x00e5c8 });
+      const tealBright = new THREE.MeshBasicMaterial({ color: 0x00ffd0, depthTest: false });
+
+      // Vertical pole
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, height * 0.85, 8), teal);
+      pole.position.set(-width/2 + 1.1, yPosition + height * 0.42, depth/2 + 0.4);
+      pole.userData.node = methodNode;
+      pole.userData.indicatorType = 'override';
+      pole.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
+      floorGroup.add(pole);
+
+      // Arrowhead pointing up
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 8), tealBright);
+      arrow.position.set(-width/2 + 1.1, yPosition + height * 0.85 + 0.75, depth/2 + 0.4);
+      arrow.renderOrder = 100;
+      arrow.userData.node = methodNode;
+      arrow.userData.indicatorType = 'override';
+      arrow.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
+      floorGroup.add(arrow);
+
+      // Horizontal stripe across full floor face
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(width * 0.95, 0.45, 0.22), teal);
+      stripe.position.set(0, yPosition + height/2, depth/2 + 0.12);
+      stripe.userData.node = methodNode;
+      stripe.userData.indicatorType = 'override';
+      stripe.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
+      floorGroup.add(stripe);
+    }
 
     // Add virtual method indicatorr - simple marker
     if (methodNode.isVirtual) {
@@ -1619,6 +1732,40 @@ export class CodeCityVisualizer {
       virtualIndicator.userData.indicatorType = "polymorphism-virtual";
       virtualIndicator.userData.ownerClassName = ownerClassNode?.name || null;
       floorGroup.add(virtualIndicator);
+    }
+
+    // Add abstract method indicator
+    if (methodNode.isAbstract && !methodNode.isConstructor) {
+      console.log(`⬜ Creating ABSTRACT indicator (yellow frame)`);
+      // Abstract - Hollow bright yellow frame
+      const abstractFrame = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 1.2, 1.2)),
+        new THREE.LineBasicMaterial({
+          color: 0xffff00,
+          linewidth: 3,
+        }),
+      );
+      // Position on left edge, visible
+      abstractFrame.position.set(
+        -width / 2 + 1.0,
+        yPosition + height / 2 + 1.0,
+        depth / 2 - 1.0,
+      );
+      abstractFrame.userData.node = methodNode;
+      abstractFrame.userData.oopConcept = "polymorphism-abstract";
+      abstractFrame.userData.indicatorType = "polymorphism-abstract";
+      abstractFrame.userData.ownerClassName = ownerClassNode?.name || null;
+      floorGroup.add(abstractFrame);
+      // LineSegments is not a Mesh — add an invisible Mesh at same spot so raycaster can pick it up
+      const abstractHitArea = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 1.4, 1.4),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      abstractHitArea.position.copy(abstractFrame.position);
+      abstractHitArea.userData.node = methodNode;
+      abstractHitArea.userData.indicatorType = "polymorphism-abstract";
+      abstractHitArea.userData.ownerClassName = ownerClassNode?.name || null;
+      floorGroup.add(abstractHitArea);
     }
 
     // Add constructor indicator - magenta cube
@@ -1663,8 +1810,7 @@ export class CodeCityVisualizer {
     const outline = new THREE.Mesh(outlineGeometry, outlineMaterial);
     outline.position.y = yPosition + height / 2;
     outline.userData.isOutlineMesh = true;
-    // On an empty (see-through) floor you'd look straight at this white box, so leave it out
-    if (!hollow) floorGroup.add(outline);
+    floorGroup.add(outline);
 
     // Add floor separator/edge on top (makes floors more visible)
     // Bright white/light separator line for clear separation
@@ -1675,12 +1821,9 @@ export class CodeCityVisualizer {
       depth * 0.99,
     );
     const separatorMaterial = new THREE.MeshPhongMaterial({
-      // Bright white separator line — but dim construction-yellow on an empty (see-through)
-      // floor, where you'd otherwise look straight at two glowing slabs
-      color: hollow ? 0xfacc15 : 0xffffff,
-      emissive: hollow ? 0x3d3000 : 0xffffff,
-      emissiveIntensity: hollow ? 1 : 0.8,
-      transparent: hollow, opacity: hollow ? 0.55 : 1,
+      color: 0xffffff, // Bright white separator line (stands out against dark base)
+      emissive: 0xffffff,
+      emissiveIntensity: 0.8, // Brighter separator
       shininess: 100,
     });
     const separator = new THREE.Mesh(separatorGeometry, separatorMaterial);
@@ -1706,35 +1849,16 @@ export class CodeCityVisualizer {
 
     // Add bright edge highlight around floor
     const edgeGeometry = new THREE.EdgesGeometry(floorGeometry);
-    const renovated = !methodNode.isConstructor && (inheritanceInfo.markerType === "override" || !!methodNode.overrides || !!methodNode.modifiers?.includes("override"));
     const edgeMaterial = new THREE.LineBasicMaterial({
-      // construction-yellow outline for an empty floor, teal for a renovated one
-      color: hollow ? 0xfacc15 : renovated ? 0x00e5c8 : 0xffffff,
+      color: 0xffffff, // White edges
       linewidth: 3,
     });
-    if (renovated) {
-      // A renovated department: a fresh, glowing teal frame that sticks out from the wall —
-      // thick bands top and bottom plus a post on every corner, so it reads from across the city
-      const trim = new THREE.MeshBasicMaterial({ color: 0x2bffe0 });
-      const tag = (m) => { m.userData.renovationTrim = true; m.userData.node = methodNode; m.userData.ownerClassName = ownerClassNode?.name || null; m.userData.indicatorType = "override"; floorGroup.add(m); };
-      const bw = width * 1.1, bd = depth * 1.1, bh = 0.4;
-      for (const ty of [yPosition + bh / 2, yPosition + height - bh / 2]) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), trim);
-        band.position.y = ty;
-        tag(band);
-      }
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, height, 0.4), trim);
-        post.position.set(sx * (bw / 2 - 0.2), yPosition + height / 2, sz * (bd / 2 - 0.2));
-        tag(post);
-      }
-    }
     const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
     edges.position.y = yPosition + height / 2;
     floorGroup.add(edges);
 
-    // Windows tell you who may enter this department
-    this.addWindows(floorGroup, width, depth, yPosition + height / 2, height, methodNode.isAbstract ? "private" : methodNode.access || "public");
+    // Add windows to make floors more distinct
+    this.addWindows(floorGroup, width, depth, yPosition + height / 2, height);
 
     // Add floor label (method name) - visible on the side with OOP indicators
     let methodLabelText = methodNode.name || "Method";
@@ -1871,205 +1995,62 @@ export class CodeCityVisualizer {
     return buildingGroup;
   }
 
-  /**
-   * Public/protected methods a class inherits but doesn't write itself, walking up the
-   * head-office chain. Constructors, private and abstract methods are not passed down.
-   * Returned furthest ancestor first, so the oldest departments sit at the bottom.
-   */
-  getInheritedMethods(classNode) {
-    const own = new Set(this.getMethodNames(classNode));
-    const chain = [];
-    let cur = this.getDirectParentClassNode(classNode);
-    while (cur && cur !== classNode && chain.length < 8 && cur.type !== "interface" && !chain.includes(cur)) {
-      chain.push(cur);
-      cur = this.getDirectParentClassNode(cur);
-    }
-    const seen = new Set(own), byAncestor = [];
-    chain.forEach((anc) => {
-      const got = [];
-      (anc.children || []).forEach((m) => {
-        if (m.type !== "method" || !m.name || m.isConstructor || m.isAbstract || m.access === "private") return;
-        if (seen.has(m.name)) return;
-        seen.add(m.name);
-        got.push({ method: m, from: anc.name });
-      });
-      byAncestor.push(got);
-    });
-    return byAncestor.reverse().flat().slice(0, 16);
-  }
+  addWindows(group, width, depth, yPosition, height) {
+    const windowSize = 0.6; // Slightly larger windows
+    const windowSpacing = 1.8;
+    const numWindows = Math.floor(width / windowSpacing);
+    const numRows = Math.max(1, Math.floor(height / 1.5)); // Multiple rows of windows for taller floors
 
-  addInheritedFloor(group, method, fromName, owner, width, depth, height, y, familyStyle) {
-    const color = familyStyle?.accentColor?.getHex?.() ?? 0x60a5fa;
-    const holder = new THREE.Group();
-    holder.userData.isFloorGroup = true;
-    holder.userData.inheritedFloorGroup = true;
-    const geo = new THREE.BoxGeometry(width * 0.95, height, depth * 0.95);
-    const floor = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
-      color, emissive: color, emissiveIntensity: 0.4, transparent: true, opacity: 0.4, depthWrite: false,
-    }));
-    floor.position.y = y + height / 2;
-    Object.assign(floor.userData, { node: method, inheritedFloor: true, ownerClassName: owner.name, parentClassName: fromName, floorHeight: height });
-    holder.add(floor);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color }));
-    edges.position.y = floor.position.y;
-    holder.add(edges);
-    const label = this.createLabel(`${method.name}  · from ${fromName}`, color);
-    label.position.set(0, y + height / 2 + 2.5, depth / 2 + 6.0);
-    label.scale.set(3.5, 0.9, 1);
-    holder.add(label);
-    group.add(holder);
-  }
+    for (let row = 0; row < numRows; row++) {
+      const rowY =
+        yPosition - height / 2 + (row + 1) * (height / (numRows + 1));
 
-  /** Each licence (interface) gets its own colour so a holder's door plate matches its plaque. */
-  licenceColor(name) {
-    const palette = ["#22d3ee", "#2dd4bf", "#38bdf8", "#a3e635", "#f472b6", "#fbbf24", "#c084fc"];
-    let h = 0;
-    for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    return palette[h % palette.length];
-  }
+      for (let i = 0; i < numWindows; i++) {
+        const x = (i - numWindows / 2) * windowSpacing + windowSpacing / 2;
 
-  licenceTexture(name, color, required) {
-    const cv = document.createElement("canvas");
-    cv.width = 768; cv.height = 512;
-    const c = cv.getContext("2d");
-    c.fillStyle = "#0b1220"; c.fillRect(0, 0, 768, 512);
-    c.strokeStyle = color; c.lineWidth = 14; c.strokeRect(14, 14, 740, 484);
-    c.textAlign = "center";
-    c.fillStyle = color; c.font = "700 40px Arial";
-    c.fillText("LICENCE", 384, 92);
-    c.fillStyle = "#f8fafc"; c.font = "800 68px Arial";
-    let t = name; while (c.measureText(t).width > 680 && t.length > 4) t = t.slice(0, -2) + "…";
-    c.fillText(t, 384, 180);
-    c.fillStyle = "#94a3b8"; c.font = "500 30px Arial";
-    c.fillText(required.length ? "Holders must run:" : "No required departments", 384, 250);
-    c.fillStyle = "#e2e8f0"; c.font = "600 34px Arial";
-    required.slice(0, 4).forEach((r, i) => {
-      let line = r + "()"; while (c.measureText(line).width > 660 && line.length > 4) line = line.slice(0, -2) + "…";
-      c.fillText(line, 384, 304 + i * 46);
-    });
-    if (required.length > 4) { c.fillStyle = "#64748b"; c.font = "500 28px Arial"; c.fillText(`…and ${required.length - 4} more`, 384, 492 - 20); }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
+        // Front windows
+        const frontWindow = this.createWindow(windowSize, 0x87ceeb);
+        frontWindow.position.set(x, rowY, depth / 2 + 0.02);
+        group.add(frontWindow);
 
-  buildLicencePlaque(group, node, width, depth) {
-    const color = this.licenceColor(node.name);
-    const required = (node.children || []).filter((m) => m.type === "method").map((m) => m.name);
-    const pedH = 1.2, pw = Math.max(width * 1.1, 4.5), ph = pw * 0.66;
-    // Stone pedestal
-    const pedestal = new THREE.Mesh(
-      new THREE.BoxGeometry(pw * 0.7, pedH, depth * 0.55),
-      new THREE.MeshPhongMaterial({ color: 0x64748b, emissive: 0x1e293b, emissiveIntensity: 0.3 }),
-    );
-    pedestal.position.y = pedH / 2;
-    pedestal.castShadow = true;
-    pedestal.userData.node = node;
-    group.add(pedestal);
-    // The plaque itself: the licence text on both faces, coloured edges
-    const tex = this.licenceTexture(node.name, color, required);
-    const face = new THREE.MeshBasicMaterial({ map: tex });
-    const edge = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.5 });
-    const plaque = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.2), [edge, edge, edge, edge, face, face]);
-    plaque.position.y = pedH + ph / 2 + 0.05;
-    plaque.castShadow = true;
-    plaque.userData.node = node;
-    plaque.userData.licencePlaque = true;
-    group.add(plaque);
-    group.userData._totalHeight = pedH + ph;
-    group.userData._width = pw;
-    // Name sign above, like every other building
-    const label = this.createLabel(`Licence: ${node.name}`, 0xffb347);
-    label.position.set(0, pedH + ph + 2.5, 0);
-    label.scale.set(8, 2, 1);
-    group.add(label);
-  }
-
-  addLicencePlates(group, node, width, depth, baseHeight) {
-    const list = node.implements || [];
-    const pw = Math.min(1.8, (width * 0.9) / list.length), ph = Math.min(baseHeight * 0.75, pw * 0.42);
-    list.forEach((name, i) => {
-      const color = this.licenceColor(name);
-      const cv = document.createElement("canvas"); cv.width = 384; cv.height = 160;
-      const c = cv.getContext("2d");
-      c.fillStyle = "#0b1220"; c.fillRect(0, 0, 384, 160);
-      c.strokeStyle = color; c.lineWidth = 10; c.strokeRect(5, 5, 374, 150);
-      c.textAlign = "center"; c.fillStyle = color; c.font = "700 30px Arial"; c.fillText("LICENCE", 192, 52);
-      c.fillStyle = "#f8fafc"; c.font = "800 44px Arial";
-      let t = name; while (c.measureText(t).width > 350 && t.length > 4) t = t.slice(0, -2) + "…";
-      c.fillText(t, 192, 112);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.92, ph), new THREE.MeshBasicMaterial({ map: tex }));
-      plate.position.set((i - (list.length - 1) / 2) * pw, baseHeight / 2, depth / 2 + 0.04);
-      plate.userData.licencePlate = true;
-      plate.userData.licence = name;
-      plate.userData.holder = node.name;
-      plate.userData.node = node;
-      group.add(plate);
-    });
-  }
-
-  /** Construction scaffolding around a building: corner poles, a rail at every floor, cross-braces. */
-  addScaffolding(buildingGroup, width, depth) {
-    let top = 3;
-    buildingGroup.traverse((o) => {
-      if (o.userData?.isMainFloorMesh) top = Math.max(top, o.position.y + (o.userData.floorHeight || 0) / 2);
-    });
-    top += 0.6;
-    const mat = new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x6b5300 });
-    const hx = width / 2 + 0.45, hz = depth / 2 + 0.45, t = 0.12;
-    const scaffold = new THREE.Group();
-    scaffold.userData.scaffolding = true;
-    const bar = (len, x, y, z, rx = 0, ry = 0, rz = 0) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(t, len, t), mat);
-      m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
-      scaffold.add(m);
-    };
-    // Corner and mid poles
-    for (const x of [-hx, 0, hx]) for (const z of [-hz, hz]) bar(top, x, top / 2, z);
-    for (const z of [0]) for (const x of [-hx, hx]) bar(top, x, top / 2, z);
-    // Horizontal rails every ~2.4 units
-    for (let y = 1.2; y < top; y += 2.4) {
-      bar(hx * 2, 0, y, hz, 0, 0, Math.PI / 2); bar(hx * 2, 0, y, -hz, 0, 0, Math.PI / 2);
-      bar(hz * 2, hx, y, 0, Math.PI / 2); bar(hz * 2, -hx, y, 0, Math.PI / 2);
-    }
-    // Diagonal cross-braces on the front and back faces
-    const step = 2.4, diag = Math.hypot(hx, step), ang = Math.atan2(hx, step);
-    for (let y = 1.2; y + step <= top; y += step * 2) {
-      for (const z of [hz, -hz]) {
-        bar(diag, -hx / 2, y + step / 2, z, 0, 0, -ang);
-        bar(diag, hx / 2, y + step / 2, z, 0, 0, ang);
+        // Back windows
+        const backWindow = this.createWindow(windowSize, 0x87ceeb);
+        backWindow.position.set(x, rowY, -depth / 2 - 0.02);
+        group.add(backWindow);
       }
     }
-    buildingGroup.add(scaffold);
   }
 
-  addWindows(group, width, depth, yPosition, height, access = "public") {
-    if (access === "private") return; // staff only: a closed back office, no windows
-    getWindowTile();
-    const glass = access === "protected" ? WINDOW_GLASS.protected : WINDOW_GLASS.public;
-    const rows = Math.max(1, Math.floor(height / 2.4));
-    // The floor box is 95% of the building footprint; sit the windows just outside it
-    const hx = (width * 0.95) / 2 + 0.03, hz = (depth * 0.95) / 2 + 0.03;
-    const faces = [
-      { span: width, x: 0, z: hz, ry: 0 },
-      { span: width, x: 0, z: -hz, ry: Math.PI },
-      { span: depth, x: hx, z: 0, ry: Math.PI / 2 },
-      { span: depth, x: -hx, z: 0, ry: -Math.PI / 2 },
-    ];
-    for (const f of faces) {
-      const usable = f.span * 0.95;
-      const cols = Math.max(1, Math.floor(usable / 1.5));
-      // One plane per wall; its UVs repeat the window tile cols × rows times
-      const geo = new THREE.PlaneGeometry(usable, height * 0.94);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cols, uv.getY(i) * rows);
-      const wall = new THREE.Mesh(geo, glass);
-      wall.position.set(f.x, yPosition, f.z);
-      wall.rotation.y = f.ry;
-      wall.userData.windowGlass = access;
-      group.add(wall);
-    }
+  createWindow(size, color = 0x87ceeb) {
+    // Create window with frame for better visibility
+    const windowGroup = new THREE.Group();
+
+    // Window glass (bright)
+    const glassGeometry = new THREE.PlaneGeometry(size * 0.9, size * 0.9);
+    const glassMaterial = new THREE.MeshBasicMaterial({
+      color: color,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      emissive: color,
+      emissiveIntensity: 0.7,
+    });
+    const glass = new THREE.Mesh(glassGeometry, glassMaterial);
+    windowGroup.add(glass);
+
+    // Window frame (dark border)
+    const frameGeometry = new THREE.PlaneGeometry(size, size);
+    const frameMaterial = new THREE.MeshBasicMaterial({
+      color: 0x333333,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide,
+    });
+    const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+    frame.position.z = -0.01; // Behind glass
+    windowGroup.add(frame);
+
+    return windowGroup;
   }
 
   createLabel(text, color) {
@@ -2314,5 +2295,4 @@ export class CodeCityVisualizer {
     while (this.cityGroup.children.length > 0) {
       this.cityGroup.remove(this.cityGroup.children[0]);
     }
-  }
-}
+  }}

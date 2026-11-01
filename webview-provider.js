@@ -118,8 +118,10 @@ class WebviewProvider {
     <div id="error" class="hidden"></div>
     <div id="info"><p>Press Ctrl+Shift+V to visualize your workspace</p></div>
     <div id="stats" class="hidden"></div>
-    <div id="hint">🖱 Drag to orbit · Scroll to zoom · Right-drag to pan · Double-click a building to see the whole company</div>
+    <div id="hint">🖱 Drag to orbit · Scroll to zoom · Right-drag to pan · Double-click building to enter</div>
+    <button id="exit-inside" class="hidden" onclick="exitBuilding()">← Exit Building (ESC)</button>
     <div id="tooltip" class="hidden"></div>
+    <div id="inside-overlay" class="hidden"></div>
     <div id="detail-panel" class="hidden"></div>
     <div id="filter-panel"></div>
     <div id="legend"></div>
