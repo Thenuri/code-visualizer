@@ -202,6 +202,7 @@
     }
   }
   const _lut = ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "0a", "0b", "0c", "0d", "0e", "0f", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "1a", "1b", "1c", "1d", "1e", "1f", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "2a", "2b", "2c", "2d", "2e", "2f", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "3a", "3b", "3c", "3d", "3e", "3f", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "4a", "4b", "4c", "4d", "4e", "4f", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "5a", "5b", "5c", "5d", "5e", "5f", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "6a", "6b", "6c", "6d", "6e", "6f", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "7a", "7b", "7c", "7d", "7e", "7f", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "8a", "8b", "8c", "8d", "8e", "8f", "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "9a", "9b", "9c", "9d", "9e", "9f", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "aa", "ab", "ac", "ad", "ae", "af", "b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "ba", "bb", "bc", "bd", "be", "bf", "c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "ca", "cb", "cc", "cd", "ce", "cf", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "da", "db", "dc", "dd", "de", "df", "e0", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "ea", "eb", "ec", "ed", "ee", "ef", "f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "fa", "fb", "fc", "fd", "fe", "ff"];
+  let _seed = 1234567;
   const DEG2RAD = Math.PI / 180;
   const RAD2DEG = 180 / Math.PI;
   function generateUUID() {
@@ -218,14 +219,101 @@
   function euclideanModulo(n, m) {
     return (n % m + m) % m;
   }
+  function mapLinear(x, a1, a2, b1, b2) {
+    return b1 + (x - a1) * (b2 - b1) / (a2 - a1);
+  }
+  function inverseLerp(x, y, value) {
+    if (x !== y) {
+      return (value - x) / (y - x);
+    } else {
+      return 0;
+    }
+  }
   function lerp(x, y, t) {
     return (1 - t) * x + t * y;
+  }
+  function damp(x, y, lambda, dt) {
+    return lerp(x, y, 1 - Math.exp(-lambda * dt));
+  }
+  function pingpong(x, length = 1) {
+    return length - Math.abs(euclideanModulo(x, length * 2) - length);
+  }
+  function smoothstep(x, min, max) {
+    if (x <= min) return 0;
+    if (x >= max) return 1;
+    x = (x - min) / (max - min);
+    return x * x * (3 - 2 * x);
+  }
+  function smootherstep(x, min, max) {
+    if (x <= min) return 0;
+    if (x >= max) return 1;
+    x = (x - min) / (max - min);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  }
+  function randInt(low, high) {
+    return low + Math.floor(Math.random() * (high - low + 1));
+  }
+  function randFloat(low, high) {
+    return low + Math.random() * (high - low);
+  }
+  function randFloatSpread(range) {
+    return range * (0.5 - Math.random());
+  }
+  function seededRandom(s) {
+    if (s !== void 0) _seed = s;
+    let t = _seed += 1831565813;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  function degToRad(degrees) {
+    return degrees * DEG2RAD;
+  }
+  function radToDeg(radians) {
+    return radians * RAD2DEG;
   }
   function isPowerOfTwo(value) {
     return (value & value - 1) === 0 && value !== 0;
   }
+  function ceilPowerOfTwo(value) {
+    return Math.pow(2, Math.ceil(Math.log(value) / Math.LN2));
+  }
   function floorPowerOfTwo(value) {
     return Math.pow(2, Math.floor(Math.log(value) / Math.LN2));
+  }
+  function setQuaternionFromProperEuler(q, a, b2, c, order) {
+    const cos = Math.cos;
+    const sin = Math.sin;
+    const c2 = cos(b2 / 2);
+    const s2 = sin(b2 / 2);
+    const c13 = cos((a + c) / 2);
+    const s13 = sin((a + c) / 2);
+    const c1_3 = cos((a - c) / 2);
+    const s1_3 = sin((a - c) / 2);
+    const c3_1 = cos((c - a) / 2);
+    const s3_1 = sin((c - a) / 2);
+    switch (order) {
+      case "XYX":
+        q.set(c2 * s13, s2 * c1_3, s2 * s1_3, c2 * c13);
+        break;
+      case "YZY":
+        q.set(s2 * s1_3, c2 * s13, s2 * c1_3, c2 * c13);
+        break;
+      case "ZXZ":
+        q.set(s2 * c1_3, s2 * s1_3, c2 * s13, c2 * c13);
+        break;
+      case "XZX":
+        q.set(c2 * s13, s2 * s3_1, s2 * c3_1, c2 * c13);
+        break;
+      case "YXY":
+        q.set(s2 * c3_1, c2 * s13, s2 * s3_1, c2 * c13);
+        break;
+      case "ZYZ":
+        q.set(s2 * s3_1, s2 * c3_1, c2 * s13, c2 * c13);
+        break;
+      default:
+        console.warn("THREE.MathUtils: .setQuaternionFromProperEuler() encountered an unknown order: " + order);
+    }
   }
   function denormalize(value, array) {
     switch (array.constructor) {
@@ -268,7 +356,30 @@
     }
   }
   const MathUtils = {
-    DEG2RAD
+    DEG2RAD,
+    RAD2DEG,
+    generateUUID,
+    clamp,
+    euclideanModulo,
+    mapLinear,
+    inverseLerp,
+    lerp,
+    damp,
+    pingpong,
+    smoothstep,
+    smootherstep,
+    randInt,
+    randFloat,
+    randFloatSpread,
+    seededRandom,
+    degToRad,
+    radToDeg,
+    isPowerOfTwo,
+    ceilPowerOfTwo,
+    floorPowerOfTwo,
+    setQuaternionFromProperEuler,
+    normalize,
+    denormalize
   };
   class Vector2 {
     constructor(x = 0, y = 0) {
@@ -347,9 +458,9 @@
       this.y += s;
       return this;
     }
-    addVectors(a, b) {
-      this.x = a.x + b.x;
-      this.y = a.y + b.y;
+    addVectors(a, b2) {
+      this.x = a.x + b2.x;
+      this.y = a.y + b2.y;
       return this;
     }
     addScaledVector(v, s) {
@@ -367,9 +478,9 @@
       this.y -= s;
       return this;
     }
-    subVectors(a, b) {
-      this.x = a.x - b.x;
-      this.y = a.y - b.y;
+    subVectors(a, b2) {
+      this.x = a.x - b2.x;
+      this.y = a.y - b2.y;
       return this;
     }
     multiply(v) {
@@ -619,9 +730,9 @@
     premultiply(m) {
       return this.multiplyMatrices(m, this);
     }
-    multiplyMatrices(a, b) {
+    multiplyMatrices(a, b2) {
       const ae = a.elements;
-      const be = b.elements;
+      const be = b2.elements;
       const te = this.elements;
       const a11 = ae[0], a12 = ae[3], a13 = ae[6];
       const a21 = ae[1], a22 = ae[4], a23 = ae[7];
@@ -655,8 +766,8 @@
     }
     determinant() {
       const te = this.elements;
-      const a = te[0], b = te[1], c = te[2], d = te[3], e = te[4], f = te[5], g = te[6], h = te[7], i = te[8];
-      return a * e * i - a * f * h - b * d * i + b * f * g + c * d * h - c * e * g;
+      const a = te[0], b2 = te[1], c = te[2], d = te[3], e = te[4], f = te[5], g = te[6], h = te[7], i = te[8];
+      return a * e * i - a * f * h - b2 * d * i + b2 * f * g + c * d * h - c * e * g;
     }
     invert() {
       const te = this.elements, n11 = te[0], n21 = te[1], n31 = te[2], n12 = te[3], n22 = te[4], n32 = te[5], n13 = te[6], n23 = te[7], n33 = te[8], t11 = n33 * n22 - n32 * n23, t12 = n32 * n13 - n33 * n12, t13 = n23 * n12 - n22 * n13, det = n11 * t11 + n21 * t12 + n31 * t13;
@@ -1351,11 +1462,11 @@
       this.w += s;
       return this;
     }
-    addVectors(a, b) {
-      this.x = a.x + b.x;
-      this.y = a.y + b.y;
-      this.z = a.z + b.z;
-      this.w = a.w + b.w;
+    addVectors(a, b2) {
+      this.x = a.x + b2.x;
+      this.y = a.y + b2.y;
+      this.z = a.z + b2.z;
+      this.w = a.w + b2.w;
       return this;
     }
     addScaledVector(v, s) {
@@ -1379,11 +1490,11 @@
       this.w -= s;
       return this;
     }
-    subVectors(a, b) {
-      this.x = a.x - b.x;
-      this.y = a.y - b.y;
-      this.z = a.z - b.z;
-      this.w = a.w - b.w;
+    subVectors(a, b2) {
+      this.x = a.x - b2.x;
+      this.y = a.y - b2.y;
+      this.z = a.z - b2.z;
+      this.w = a.w - b2.w;
       return this;
     }
     multiply(v) {
@@ -2006,9 +2117,9 @@
     premultiply(q) {
       return this.multiplyQuaternions(q, this);
     }
-    multiplyQuaternions(a, b) {
+    multiplyQuaternions(a, b2) {
       const qax = a._x, qay = a._y, qaz = a._z, qaw = a._w;
-      const qbx = b._x, qby = b._y, qbz = b._z, qbw = b._w;
+      const qbx = b2._x, qby = b2._y, qbz = b2._z, qbw = b2._w;
       this._x = qax * qbw + qaw * qbx + qay * qbz - qaz * qby;
       this._y = qay * qbw + qaw * qby + qaz * qbx - qax * qbz;
       this._z = qaz * qbw + qaw * qbz + qax * qby - qay * qbx;
@@ -2196,10 +2307,10 @@
       this.z += s;
       return this;
     }
-    addVectors(a, b) {
-      this.x = a.x + b.x;
-      this.y = a.y + b.y;
-      this.z = a.z + b.z;
+    addVectors(a, b2) {
+      this.x = a.x + b2.x;
+      this.y = a.y + b2.y;
+      this.z = a.z + b2.z;
       return this;
     }
     addScaledVector(v, s) {
@@ -2220,10 +2331,10 @@
       this.z -= s;
       return this;
     }
-    subVectors(a, b) {
-      this.x = a.x - b.x;
-      this.y = a.y - b.y;
-      this.z = a.z - b.z;
+    subVectors(a, b2) {
+      this.x = a.x - b2.x;
+      this.y = a.y - b2.y;
+      this.z = a.z - b2.z;
       return this;
     }
     multiply(v) {
@@ -2238,10 +2349,10 @@
       this.z *= scalar;
       return this;
     }
-    multiplyVectors(a, b) {
-      this.x = a.x * b.x;
-      this.y = a.y * b.y;
-      this.z = a.z * b.z;
+    multiplyVectors(a, b2) {
+      this.x = a.x * b2.x;
+      this.y = a.y * b2.y;
+      this.z = a.z * b2.z;
       return this;
     }
     applyEuler(euler) {
@@ -2396,9 +2507,9 @@
     cross(v) {
       return this.crossVectors(this, v);
     }
-    crossVectors(a, b) {
+    crossVectors(a, b2) {
       const ax = a.x, ay = a.y, az = a.z;
-      const bx = b.x, by = b.y, bz = b.z;
+      const bx = b2.x, by = b2.y, bz = b2.z;
       this.x = ay * bz - az * by;
       this.y = az * bx - ax * bz;
       this.z = ax * by - ay * bx;
@@ -3144,8 +3255,8 @@
     intersectsBox(box) {
       return this.intersectBox(box, _vector$a) !== null;
     }
-    intersectTriangle(a, b, c, backfaceCulling, target) {
-      _edge1.subVectors(b, a);
+    intersectTriangle(a, b2, c, backfaceCulling, target) {
+      _edge1.subVectors(b2, a);
       _edge2.subVectors(c, a);
       _normal$1.crossVectors(_edge1, _edge2);
       let DdN = this.direction.dot(_normal$1);
@@ -3362,44 +3473,44 @@
     makeRotationFromEuler(euler) {
       const te = this.elements;
       const x = euler.x, y = euler.y, z = euler.z;
-      const a = Math.cos(x), b = Math.sin(x);
+      const a = Math.cos(x), b2 = Math.sin(x);
       const c = Math.cos(y), d = Math.sin(y);
       const e = Math.cos(z), f = Math.sin(z);
       if (euler.order === "XYZ") {
-        const ae = a * e, af = a * f, be = b * e, bf = b * f;
+        const ae = a * e, af = a * f, be = b2 * e, bf = b2 * f;
         te[0] = c * e;
         te[4] = -c * f;
         te[8] = d;
         te[1] = af + be * d;
         te[5] = ae - bf * d;
-        te[9] = -b * c;
+        te[9] = -b2 * c;
         te[2] = bf - ae * d;
         te[6] = be + af * d;
         te[10] = a * c;
       } else if (euler.order === "YXZ") {
         const ce = c * e, cf = c * f, de = d * e, df = d * f;
-        te[0] = ce + df * b;
-        te[4] = de * b - cf;
+        te[0] = ce + df * b2;
+        te[4] = de * b2 - cf;
         te[8] = a * d;
         te[1] = a * f;
         te[5] = a * e;
-        te[9] = -b;
-        te[2] = cf * b - de;
-        te[6] = df + ce * b;
+        te[9] = -b2;
+        te[2] = cf * b2 - de;
+        te[6] = df + ce * b2;
         te[10] = a * c;
       } else if (euler.order === "ZXY") {
         const ce = c * e, cf = c * f, de = d * e, df = d * f;
-        te[0] = ce - df * b;
+        te[0] = ce - df * b2;
         te[4] = -a * f;
-        te[8] = de + cf * b;
-        te[1] = cf + de * b;
+        te[8] = de + cf * b2;
+        te[1] = cf + de * b2;
         te[5] = a * e;
-        te[9] = df - ce * b;
+        te[9] = df - ce * b2;
         te[2] = -a * d;
-        te[6] = b;
+        te[6] = b2;
         te[10] = a * c;
       } else if (euler.order === "ZYX") {
-        const ae = a * e, af = a * f, be = b * e, bf = b * f;
+        const ae = a * e, af = a * f, be = b2 * e, bf = b2 * f;
         te[0] = c * e;
         te[4] = be * d - af;
         te[8] = ae * d + bf;
@@ -3407,21 +3518,21 @@
         te[5] = bf * d + ae;
         te[9] = af * d - be;
         te[2] = -d;
-        te[6] = b * c;
+        te[6] = b2 * c;
         te[10] = a * c;
       } else if (euler.order === "YZX") {
-        const ac = a * c, ad = a * d, bc = b * c, bd = b * d;
+        const ac = a * c, ad = a * d, bc = b2 * c, bd = b2 * d;
         te[0] = c * e;
         te[4] = bd - ac * f;
         te[8] = bc * f + ad;
         te[1] = f;
         te[5] = a * e;
-        te[9] = -b * e;
+        te[9] = -b2 * e;
         te[2] = -d * e;
         te[6] = ad * f + bc;
         te[10] = ac - bd * f;
       } else if (euler.order === "XZY") {
-        const ac = a * c, ad = a * d, bc = b * c, bd = b * d;
+        const ac = a * c, ad = a * d, bc = b2 * c, bd = b2 * d;
         te[0] = c * e;
         te[4] = -f;
         te[8] = d * e;
@@ -3429,7 +3540,7 @@
         te[5] = a * e;
         te[9] = ad * f - bc;
         te[2] = bc * f - ad;
-        te[6] = b * e;
+        te[6] = b2 * e;
         te[10] = bd * f + ac;
       }
       te[3] = 0;
@@ -3480,9 +3591,9 @@
     premultiply(m) {
       return this.multiplyMatrices(m, this);
     }
-    multiplyMatrices(a, b) {
+    multiplyMatrices(a, b2) {
       const ae = a.elements;
-      const be = b.elements;
+      const be = b2.elements;
       const te = this.elements;
       const a11 = ae[0], a12 = ae[4], a13 = ae[8], a14 = ae[12];
       const a21 = ae[1], a22 = ae[5], a23 = ae[9], a24 = ae[13];
@@ -3857,7 +3968,7 @@
       const x = 2 * near / (right - left);
       const y = 2 * near / (top - bottom);
       const a = (right + left) / (right - left);
-      const b = (top + bottom) / (top - bottom);
+      const b2 = (top + bottom) / (top - bottom);
       let c, d;
       if (coordinateSystem === WebGLCoordinateSystem) {
         c = -(far + near) / (far - near);
@@ -3874,7 +3985,7 @@
       te[12] = 0;
       te[1] = 0;
       te[5] = y;
-      te[9] = b;
+      te[9] = b2;
       te[13] = 0;
       te[2] = 0;
       te[6] = 0;
@@ -4722,14 +4833,14 @@
   const _vcp = /* @__PURE__ */ new Vector3();
   let warnedGetUV = false;
   class Triangle {
-    constructor(a = new Vector3(), b = new Vector3(), c = new Vector3()) {
+    constructor(a = new Vector3(), b2 = new Vector3(), c = new Vector3()) {
       this.a = a;
-      this.b = b;
+      this.b = b2;
       this.c = c;
     }
-    static getNormal(a, b, c, target) {
-      target.subVectors(c, b);
-      _v0$1.subVectors(a, b);
+    static getNormal(a, b2, c, target) {
+      target.subVectors(c, b2);
+      _v0$1.subVectors(a, b2);
       target.cross(_v0$1);
       const targetLengthSq = target.lengthSq();
       if (targetLengthSq > 0) {
@@ -4739,9 +4850,9 @@
     }
     // static/instance method to calculate barycentric coordinates
     // based on: http://www.blackpawn.com/texts/pointinpoly/default.html
-    static getBarycoord(point, a, b, c, target) {
+    static getBarycoord(point, a, b2, c, target) {
       _v0$1.subVectors(c, a);
-      _v1$3.subVectors(b, a);
+      _v1$3.subVectors(b2, a);
       _v2$2.subVectors(point, a);
       const dot00 = _v0$1.dot(_v0$1);
       const dot01 = _v0$1.dot(_v1$3);
@@ -4758,8 +4869,8 @@
       const v = (dot00 * dot12 - dot01 * dot02) * invDenom;
       return target.set(1 - u - v, v, u);
     }
-    static containsPoint(point, a, b, c) {
-      if (this.getBarycoord(point, a, b, c, _v3$1) === null) {
+    static containsPoint(point, a, b2, c) {
+      if (this.getBarycoord(point, a, b2, c, _v3$1) === null) {
         return false;
       }
       return _v3$1.x >= 0 && _v3$1.y >= 0 && _v3$1.x + _v3$1.y <= 1;
@@ -4785,14 +4896,14 @@
       target.addScaledVector(v3, _v3$1.z);
       return target;
     }
-    static isFrontFacing(a, b, c, direction) {
-      _v0$1.subVectors(c, b);
-      _v1$3.subVectors(a, b);
+    static isFrontFacing(a, b2, c, direction) {
+      _v0$1.subVectors(c, b2);
+      _v1$3.subVectors(a, b2);
       return _v0$1.cross(_v1$3).dot(direction) < 0 ? true : false;
     }
-    set(a, b, c) {
+    set(a, b2, c) {
       this.a.copy(a);
-      this.b.copy(b);
+      this.b.copy(b2);
       this.c.copy(c);
       return this;
     }
@@ -4854,9 +4965,9 @@
       return box.intersectsTriangle(this);
     }
     closestPointToPoint(p, target) {
-      const a = this.a, b = this.b, c = this.c;
+      const a = this.a, b2 = this.b, c = this.c;
       let v, w;
-      _vab.subVectors(b, a);
+      _vab.subVectors(b2, a);
       _vac.subVectors(c, a);
       _vap.subVectors(p, a);
       const d1 = _vab.dot(_vap);
@@ -4864,11 +4975,11 @@
       if (d1 <= 0 && d2 <= 0) {
         return target.copy(a);
       }
-      _vbp.subVectors(p, b);
+      _vbp.subVectors(p, b2);
       const d3 = _vab.dot(_vbp);
       const d4 = _vac.dot(_vbp);
       if (d3 >= 0 && d4 <= d3) {
-        return target.copy(b);
+        return target.copy(b2);
       }
       const vc = d1 * d4 - d3 * d2;
       if (vc <= 0 && d1 >= 0 && d3 <= 0) {
@@ -4888,9 +4999,9 @@
       }
       const va = d3 * d6 - d5 * d4;
       if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-        _vbc.subVectors(c, b);
+        _vbc.subVectors(c, b2);
         w = (d4 - d3) / (d4 - d3 + (d5 - d6));
-        return target.copy(b).addScaledVector(_vbc, w);
+        return target.copy(b2).addScaledVector(_vbc, w);
       }
       const denom = 1 / (va + vb + vc);
       v = vb * denom;
@@ -5062,15 +5173,15 @@
     return p;
   }
   class Color {
-    constructor(r, g, b) {
+    constructor(r, g, b2) {
       this.isColor = true;
       this.r = 1;
       this.g = 1;
       this.b = 1;
-      return this.set(r, g, b);
+      return this.set(r, g, b2);
     }
-    set(r, g, b) {
-      if (g === void 0 && b === void 0) {
+    set(r, g, b2) {
+      if (g === void 0 && b2 === void 0) {
         const value = r;
         if (value && value.isColor) {
           this.copy(value);
@@ -5080,7 +5191,7 @@
           this.setStyle(value);
         }
       } else {
-        this.setRGB(r, g, b);
+        this.setRGB(r, g, b2);
       }
       return this;
     }
@@ -5098,10 +5209,10 @@
       ColorManagement.toWorkingColorSpace(this, colorSpace);
       return this;
     }
-    setRGB(r, g, b, colorSpace = ColorManagement.workingColorSpace) {
+    setRGB(r, g, b2, colorSpace = ColorManagement.workingColorSpace) {
       this.r = r;
       this.g = g;
-      this.b = b;
+      this.b = b2;
       ColorManagement.toWorkingColorSpace(this, colorSpace);
       return this;
     }
@@ -5237,9 +5348,9 @@
     }
     getHSL(target, colorSpace = ColorManagement.workingColorSpace) {
       ColorManagement.fromWorkingColorSpace(_color.copy(this), colorSpace);
-      const r = _color.r, g = _color.g, b = _color.b;
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
+      const r = _color.r, g = _color.g, b2 = _color.b;
+      const max = Math.max(r, g, b2);
+      const min = Math.min(r, g, b2);
       let hue, saturation;
       const lightness = (min + max) / 2;
       if (min === max) {
@@ -5250,12 +5361,12 @@
         saturation = lightness <= 0.5 ? delta / (max + min) : delta / (2 - max - min);
         switch (max) {
           case r:
-            hue = (g - b) / delta + (g < b ? 6 : 0);
+            hue = (g - b2) / delta + (g < b2 ? 6 : 0);
             break;
           case g:
-            hue = (b - r) / delta + 2;
+            hue = (b2 - r) / delta + 2;
             break;
-          case b:
+          case b2:
             hue = (r - g) / delta + 4;
             break;
         }
@@ -5275,11 +5386,11 @@
     }
     getStyle(colorSpace = SRGBColorSpace) {
       ColorManagement.fromWorkingColorSpace(_color.copy(this), colorSpace);
-      const r = _color.r, g = _color.g, b = _color.b;
+      const r = _color.r, g = _color.g, b2 = _color.b;
       if (colorSpace !== SRGBColorSpace) {
-        return `color(${colorSpace} ${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)})`;
+        return `color(${colorSpace} ${r.toFixed(3)} ${g.toFixed(3)} ${b2.toFixed(3)})`;
       }
-      return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+      return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b2 * 255)})`;
     }
     offsetHSL(h, s, l) {
       this.getHSL(_hslA);
@@ -5349,11 +5460,11 @@
       return this;
     }
     applyMatrix3(m) {
-      const r = this.r, g = this.g, b = this.b;
+      const r = this.r, g = this.g, b2 = this.b;
       const e = m.elements;
-      this.r = e[0] * r + e[3] * g + e[6] * b;
-      this.g = e[1] * r + e[4] * g + e[7] * b;
-      this.b = e[2] * r + e[5] * g + e[8] * b;
+      this.r = e[0] * r + e[3] * g + e[6] * b2;
+      this.g = e[1] * r + e[4] * g + e[7] * b2;
+      this.b = e[2] * r + e[5] * g + e[8] * b2;
       return this;
     }
     equals(c) {
@@ -6242,12 +6353,12 @@
         tan2[i] = new Vector3();
       }
       const vA = new Vector3(), vB = new Vector3(), vC = new Vector3(), uvA = new Vector2(), uvB = new Vector2(), uvC = new Vector2(), sdir = new Vector3(), tdir = new Vector3();
-      function handleTriangle(a, b, c) {
+      function handleTriangle(a, b2, c) {
         vA.fromArray(positions, a * 3);
-        vB.fromArray(positions, b * 3);
+        vB.fromArray(positions, b2 * 3);
         vC.fromArray(positions, c * 3);
         uvA.fromArray(uvs, a * 2);
-        uvB.fromArray(uvs, b * 2);
+        uvB.fromArray(uvs, b2 * 2);
         uvC.fromArray(uvs, c * 2);
         vB.sub(vA);
         vC.sub(vA);
@@ -6258,10 +6369,10 @@
         sdir.copy(vB).multiplyScalar(uvC.y).addScaledVector(vC, -uvB.y).multiplyScalar(r);
         tdir.copy(vC).multiplyScalar(uvB.x).addScaledVector(vB, -uvC.x).multiplyScalar(r);
         tan1[a].add(sdir);
-        tan1[b].add(sdir);
+        tan1[b2].add(sdir);
         tan1[c].add(sdir);
         tan2[a].add(tdir);
-        tan2[b].add(tdir);
+        tan2[b2].add(tdir);
         tan2[c].add(tdir);
       }
       let groups = this.groups;
@@ -6657,9 +6768,9 @@
             const end = Math.min(index.count, Math.min(group.start + group.count, drawRange.start + drawRange.count));
             for (let j = start, jl = end; j < jl; j += 3) {
               const a = index.getX(j);
-              const b = index.getX(j + 1);
+              const b2 = index.getX(j + 1);
               const c = index.getX(j + 2);
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c);
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b2, c);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -6672,9 +6783,9 @@
           const end = Math.min(index.count, drawRange.start + drawRange.count);
           for (let i = start, il = end; i < il; i += 3) {
             const a = index.getX(i);
-            const b = index.getX(i + 1);
+            const b2 = index.getX(i + 1);
             const c = index.getX(i + 2);
-            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c);
+            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b2, c);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
               intersects2.push(intersection);
@@ -6690,9 +6801,9 @@
             const end = Math.min(position.count, Math.min(group.start + group.count, drawRange.start + drawRange.count));
             for (let j = start, jl = end; j < jl; j += 3) {
               const a = j;
-              const b = j + 1;
+              const b2 = j + 1;
               const c = j + 2;
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c);
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster2, rayLocalSpace, uv, uv1, normal, a, b2, c);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -6705,9 +6816,9 @@
           const end = Math.min(position.count, drawRange.start + drawRange.count);
           for (let i = start, il = end; i < il; i += 3) {
             const a = i;
-            const b = i + 1;
+            const b2 = i + 1;
             const c = i + 2;
-            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b, c);
+            intersection = checkGeometryIntersection(this, material, raycaster2, rayLocalSpace, uv, uv1, normal, a, b2, c);
             if (intersection) {
               intersection.faceIndex = Math.floor(i / 3);
               intersects2.push(intersection);
@@ -6735,28 +6846,28 @@
       object
     };
   }
-  function checkGeometryIntersection(object, material, raycaster2, ray, uv, uv1, normal, a, b, c) {
+  function checkGeometryIntersection(object, material, raycaster2, ray, uv, uv1, normal, a, b2, c) {
     object.getVertexPosition(a, _vA$1);
-    object.getVertexPosition(b, _vB$1);
+    object.getVertexPosition(b2, _vB$1);
     object.getVertexPosition(c, _vC$1);
     const intersection = checkIntersection(object, material, raycaster2, ray, _vA$1, _vB$1, _vC$1, _intersectionPoint);
     if (intersection) {
       if (uv) {
         _uvA$1.fromBufferAttribute(uv, a);
-        _uvB$1.fromBufferAttribute(uv, b);
+        _uvB$1.fromBufferAttribute(uv, b2);
         _uvC$1.fromBufferAttribute(uv, c);
         intersection.uv = Triangle.getInterpolation(_intersectionPoint, _vA$1, _vB$1, _vC$1, _uvA$1, _uvB$1, _uvC$1, new Vector2());
       }
       if (uv1) {
         _uvA$1.fromBufferAttribute(uv1, a);
-        _uvB$1.fromBufferAttribute(uv1, b);
+        _uvB$1.fromBufferAttribute(uv1, b2);
         _uvC$1.fromBufferAttribute(uv1, c);
         intersection.uv1 = Triangle.getInterpolation(_intersectionPoint, _vA$1, _vB$1, _vC$1, _uvA$1, _uvB$1, _uvC$1, new Vector2());
         intersection.uv2 = intersection.uv1;
       }
       if (normal) {
         _normalA.fromBufferAttribute(normal, a);
-        _normalB.fromBufferAttribute(normal, b);
+        _normalB.fromBufferAttribute(normal, b2);
         _normalC.fromBufferAttribute(normal, c);
         intersection.normal = Triangle.getInterpolation(_intersectionPoint, _vA$1, _vB$1, _vC$1, _normalA, _normalB, _normalC, new Vector3());
         if (intersection.normal.dot(ray.direction) > 0) {
@@ -6765,7 +6876,7 @@
       }
       const face = {
         a,
-        b,
+        b: b2,
         c,
         normal: new Vector3(),
         materialIndex: 0
@@ -6838,11 +6949,11 @@
         for (let iy = 0; iy < gridY; iy++) {
           for (let ix = 0; ix < gridX; ix++) {
             const a = numberOfVertices + ix + gridX1 * iy;
-            const b = numberOfVertices + ix + gridX1 * (iy + 1);
+            const b2 = numberOfVertices + ix + gridX1 * (iy + 1);
             const c = numberOfVertices + (ix + 1) + gridX1 * (iy + 1);
             const d = numberOfVertices + (ix + 1) + gridX1 * iy;
-            indices.push(a, b, d);
-            indices.push(b, c, d);
+            indices.push(a, b2, d);
+            indices.push(b2, c, d);
             groupCount += 6;
           }
         }
@@ -7452,8 +7563,8 @@
       this.constant = -point.dot(this.normal);
       return this;
     }
-    setFromCoplanarPoints(a, b, c) {
-      const normal = _vector1.subVectors(c, b).cross(_vector2.subVectors(a, b)).normalize();
+    setFromCoplanarPoints(a, b2, c) {
+      const normal = _vector1.subVectors(c, b2).cross(_vector2.subVectors(a, b2)).normalize();
       this.setFromNormalAndCoplanarPoint(normal, a);
       return this;
     }
@@ -7830,11 +7941,11 @@
       for (let iy = 0; iy < gridY; iy++) {
         for (let ix = 0; ix < gridX; ix++) {
           const a = ix + gridX1 * iy;
-          const b = ix + gridX1 * (iy + 1);
+          const b2 = ix + gridX1 * (iy + 1);
           const c = ix + 1 + gridX1 * (iy + 1);
           const d = ix + 1 + gridX1 * iy;
-          indices.push(a, b, d);
-          indices.push(b, c, d);
+          indices.push(a, b2, d);
+          indices.push(b2, c, d);
         }
       }
       this.setIndex(indices);
@@ -10196,18 +10307,18 @@
         version = geometryIndex.version;
         for (let i = 0, l = array.length; i < l; i += 3) {
           const a = array[i + 0];
-          const b = array[i + 1];
+          const b2 = array[i + 1];
           const c = array[i + 2];
-          indices.push(a, b, b, c, c, a);
+          indices.push(a, b2, b2, c, c, a);
         }
       } else if (geometryPosition !== void 0) {
         const array = geometryPosition.array;
         version = geometryPosition.version;
         for (let i = 0, l = array.length / 3 - 1; i < l; i += 3) {
           const a = i + 0;
-          const b = i + 1;
+          const b2 = i + 1;
           const c = i + 2;
-          indices.push(a, b, b, c, c, a);
+          indices.push(a, b2, b2, c, c, a);
         }
       } else {
         return;
@@ -10342,11 +10453,11 @@
       update
     };
   }
-  function numericalSort(a, b) {
-    return a[0] - b[0];
+  function numericalSort(a, b2) {
+    return a[0] - b2[0];
   }
-  function absNumericalSort(a, b) {
-    return Math.abs(b[1]) - Math.abs(a[1]);
+  function absNumericalSort(a, b2) {
+    return Math.abs(b2[1]) - Math.abs(a[1]);
   }
   function WebGLMorphtargets(gl, capabilities, textures) {
     const influencesList = {};
@@ -10601,16 +10712,16 @@
     }
     return r;
   }
-  function arraysEqual(a, b) {
-    if (a.length !== b.length) return false;
+  function arraysEqual(a, b2) {
+    if (a.length !== b2.length) return false;
     for (let i = 0, l = a.length; i < l; i++) {
-      if (a[i] !== b[i]) return false;
+      if (a[i] !== b2[i]) return false;
     }
     return true;
   }
-  function copyArray(a, b) {
-    for (let i = 0, l = b.length; i < l; i++) {
-      a[i] = b[i];
+  function copyArray(a, b2) {
+    for (let i = 0, l = b2.length; i < l; i++) {
+      a[i] = b2[i];
     }
   }
   function allocTexUnits(textures, n) {
@@ -12357,28 +12468,28 @@
       dispose
     };
   }
-  function painterSortStable(a, b) {
-    if (a.groupOrder !== b.groupOrder) {
-      return a.groupOrder - b.groupOrder;
-    } else if (a.renderOrder !== b.renderOrder) {
-      return a.renderOrder - b.renderOrder;
-    } else if (a.material.id !== b.material.id) {
-      return a.material.id - b.material.id;
-    } else if (a.z !== b.z) {
-      return a.z - b.z;
+  function painterSortStable(a, b2) {
+    if (a.groupOrder !== b2.groupOrder) {
+      return a.groupOrder - b2.groupOrder;
+    } else if (a.renderOrder !== b2.renderOrder) {
+      return a.renderOrder - b2.renderOrder;
+    } else if (a.material.id !== b2.material.id) {
+      return a.material.id - b2.material.id;
+    } else if (a.z !== b2.z) {
+      return a.z - b2.z;
     } else {
-      return a.id - b.id;
+      return a.id - b2.id;
     }
   }
-  function reversePainterSortStable(a, b) {
-    if (a.groupOrder !== b.groupOrder) {
-      return a.groupOrder - b.groupOrder;
-    } else if (a.renderOrder !== b.renderOrder) {
-      return a.renderOrder - b.renderOrder;
-    } else if (a.z !== b.z) {
-      return b.z - a.z;
+  function reversePainterSortStable(a, b2) {
+    if (a.groupOrder !== b2.groupOrder) {
+      return a.groupOrder - b2.groupOrder;
+    } else if (a.renderOrder !== b2.renderOrder) {
+      return a.renderOrder - b2.renderOrder;
+    } else if (a.z !== b2.z) {
+      return b2.z - a.z;
     } else {
-      return a.id - b.id;
+      return a.id - b2.id;
     }
   }
   function WebGLRenderList() {
@@ -12471,19 +12582,19 @@
     let lists = /* @__PURE__ */ new WeakMap();
     function get(scene2, renderCallDepth) {
       const listArray = lists.get(scene2);
-      let list;
+      let list2;
       if (listArray === void 0) {
-        list = new WebGLRenderList();
-        lists.set(scene2, [list]);
+        list2 = new WebGLRenderList();
+        lists.set(scene2, [list2]);
       } else {
         if (renderCallDepth >= listArray.length) {
-          list = new WebGLRenderList();
-          listArray.push(list);
+          list2 = new WebGLRenderList();
+          listArray.push(list2);
         } else {
-          list = listArray[renderCallDepth];
+          list2 = listArray[renderCallDepth];
         }
       }
-      return list;
+      return list2;
     }
     function dispose() {
       lists = /* @__PURE__ */ new WeakMap();
@@ -12637,7 +12748,7 @@
     const matrix4 = new Matrix4();
     const matrix42 = new Matrix4();
     function setup(lights, useLegacyLights) {
-      let r = 0, g = 0, b = 0;
+      let r = 0, g = 0, b2 = 0;
       for (let i = 0; i < 9; i++) state.probe[i].set(0, 0, 0);
       let directionalLength = 0;
       let pointLength = 0;
@@ -12661,7 +12772,7 @@
         if (light.isAmbientLight) {
           r += color.r * intensity * scaleFactor;
           g += color.g * intensity * scaleFactor;
-          b += color.b * intensity * scaleFactor;
+          b2 += color.b * intensity * scaleFactor;
         } else if (light.isLightProbe) {
           for (let j = 0; j < 9; j++) {
             state.probe[j].addScaledVector(light.sh.coefficients[j], intensity);
@@ -12771,7 +12882,7 @@
       }
       state.ambient[0] = r;
       state.ambient[1] = g;
-      state.ambient[2] = b;
+      state.ambient[2] = b2;
       const hash = state.hash;
       if (hash.directionalLength !== directionalLength || hash.pointLength !== pointLength || hash.spotLength !== spotLength || hash.rectAreaLength !== rectAreaLength || hash.hemiLength !== hemiLength || hash.numDirectionalShadows !== numDirectionalShadows || hash.numPointShadows !== numPointShadows || hash.numSpotShadows !== numSpotShadows || hash.numSpotMaps !== numSpotMaps || hash.numLightProbes !== numLightProbes) {
         state.directional.length = directionalLength;
@@ -13213,15 +13324,15 @@
         setLocked: function(lock) {
           locked = lock;
         },
-        setClear: function(r, g, b, a, premultipliedAlpha) {
+        setClear: function(r, g, b2, a, premultipliedAlpha) {
           if (premultipliedAlpha === true) {
             r *= a;
             g *= a;
-            b *= a;
+            b2 *= a;
           }
-          color.set(r, g, b, a);
+          color.set(r, g, b2, a);
           if (currentColorClear.equals(color) === false) {
-            gl.clearColor(r, g, b, a);
+            gl.clearColor(r, g, b2, a);
             currentColorClear.copy(color);
           }
         },
@@ -16368,7 +16479,7 @@
       let _clippingEnabled = false;
       let _localClippingEnabled = false;
       let _transmissionRenderTarget = null;
-      const _projScreenMatrix2 = new Matrix4();
+      const _projScreenMatrix = new Matrix4();
       const _vector22 = new Vector2();
       const _vector3 = new Vector3();
       const _emptyScene = { background: null, fog: null, environment: null, overrideMaterial: null, isScene: true };
@@ -16583,17 +16694,17 @@
             const a = background.getClearAlpha();
             const r = clearColor.r;
             const g = clearColor.g;
-            const b = clearColor.b;
+            const b2 = clearColor.b;
             if (isUnsignedType) {
               uintClearColor[0] = r;
               uintClearColor[1] = g;
-              uintClearColor[2] = b;
+              uintClearColor[2] = b2;
               uintClearColor[3] = a;
               _gl.clearBufferuiv(_gl.COLOR, 0, uintClearColor);
             } else {
               intClearColor[0] = r;
               intClearColor[1] = g;
-              intClearColor[2] = b;
+              intClearColor[2] = b2;
               intClearColor[3] = a;
               _gl.clearBufferiv(_gl.COLOR, 0, intClearColor);
             }
@@ -16871,8 +16982,8 @@
         currentRenderState = renderStates.get(scene2, renderStateStack.length);
         currentRenderState.init();
         renderStateStack.push(currentRenderState);
-        _projScreenMatrix2.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
-        _frustum.setFromProjectionMatrix(_projScreenMatrix2);
+        _projScreenMatrix.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
+        _frustum.setFromProjectionMatrix(_projScreenMatrix);
         _localClippingEnabled = this.localClippingEnabled;
         _clippingEnabled = clipping.init(this.clippingPlanes, _localClippingEnabled);
         currentRenderList = renderLists.get(scene2, renderListStack.length);
@@ -16937,7 +17048,7 @@
           } else if (object.isSprite) {
             if (!object.frustumCulled || _frustum.intersectsSprite(object)) {
               if (sortObjects) {
-                _vector3.setFromMatrixPosition(object.matrixWorld).applyMatrix4(_projScreenMatrix2);
+                _vector3.setFromMatrixPosition(object.matrixWorld).applyMatrix4(_projScreenMatrix);
               }
               const geometry = objects.update(object);
               const material = object.material;
@@ -16957,7 +17068,7 @@
                   if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
                   _vector3.copy(geometry.boundingSphere.center);
                 }
-                _vector3.applyMatrix4(object.matrixWorld).applyMatrix4(_projScreenMatrix2);
+                _vector3.applyMatrix4(object.matrixWorld).applyMatrix4(_projScreenMatrix);
               }
               if (Array.isArray(material)) {
                 const groups = geometry.groups;
@@ -18170,9 +18281,9 @@
         const end = Math.min(index.count, drawRange.start + drawRange.count);
         for (let i = start, l = end - 1; i < l; i += step) {
           const a = index.getX(i);
-          const b = index.getX(i + 1);
+          const b2 = index.getX(i + 1);
           vStart.fromBufferAttribute(positionAttribute, a);
-          vEnd.fromBufferAttribute(positionAttribute, b);
+          vEnd.fromBufferAttribute(positionAttribute, b2);
           const distSq = _ray$1.distanceSqToSegment(vStart, vEnd, interRay, interSegment);
           if (distSq > localThresholdSq) continue;
           interRay.applyMatrix4(this.matrixWorld);
@@ -19459,11 +19570,11 @@
         for (let x = 0; x < radialSegments; x++) {
           for (let y = 0; y < heightSegments; y++) {
             const a = indexArray[y][x];
-            const b = indexArray[y + 1][x];
+            const b2 = indexArray[y + 1][x];
             const c = indexArray[y + 1][x + 1];
             const d = indexArray[y][x + 1];
-            indices.push(a, b, d);
-            indices.push(b, c, d);
+            indices.push(a, b2, d);
+            indices.push(b2, c, d);
             groupCount += 6;
           }
         }
@@ -19565,22 +19676,22 @@
       }
       function subdivide(detail2) {
         const a = new Vector3();
-        const b = new Vector3();
+        const b2 = new Vector3();
         const c = new Vector3();
         for (let i = 0; i < indices.length; i += 3) {
           getVertexByIndex(indices[i + 0], a);
-          getVertexByIndex(indices[i + 1], b);
+          getVertexByIndex(indices[i + 1], b2);
           getVertexByIndex(indices[i + 2], c);
-          subdivideFace(a, b, c, detail2);
+          subdivideFace(a, b2, c, detail2);
         }
       }
-      function subdivideFace(a, b, c, detail2) {
+      function subdivideFace(a, b2, c, detail2) {
         const cols = detail2 + 1;
         const v = [];
         for (let i = 0; i <= cols; i++) {
           v[i] = [];
           const aj = a.clone().lerp(c, i / cols);
-          const bj = b.clone().lerp(c, i / cols);
+          const bj = b2.clone().lerp(c, i / cols);
           const rows = cols - i;
           for (let j = 0; j <= rows; j++) {
             if (j === 0 && i === cols) {
@@ -19655,7 +19766,7 @@
       }
       function correctUVs() {
         const a = new Vector3();
-        const b = new Vector3();
+        const b2 = new Vector3();
         const c = new Vector3();
         const centroid = new Vector3();
         const uvA = new Vector2();
@@ -19663,15 +19774,15 @@
         const uvC = new Vector2();
         for (let i = 0, j = 0; i < vertexBuffer.length; i += 9, j += 6) {
           a.set(vertexBuffer[i + 0], vertexBuffer[i + 1], vertexBuffer[i + 2]);
-          b.set(vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
+          b2.set(vertexBuffer[i + 3], vertexBuffer[i + 4], vertexBuffer[i + 5]);
           c.set(vertexBuffer[i + 6], vertexBuffer[i + 7], vertexBuffer[i + 8]);
           uvA.set(uvBuffer[j + 0], uvBuffer[j + 1]);
           uvB.set(uvBuffer[j + 2], uvBuffer[j + 3]);
           uvC.set(uvBuffer[j + 4], uvBuffer[j + 5]);
-          centroid.copy(a).add(b).add(c).divideScalar(3);
+          centroid.copy(a).add(b2).add(c).divideScalar(3);
           const azi = azimuth(centroid);
           correctUV(uvA, j + 0, a, azi);
-          correctUV(uvB, j + 2, b, azi);
+          correctUV(uvB, j + 2, b2, azi);
           correctUV(uvC, j + 4, c, azi);
         }
       }
@@ -19733,13 +19844,13 @@
             indexArr[1] = i + 1;
             indexArr[2] = i + 2;
           }
-          const { a, b, c } = _triangle;
+          const { a, b: b2, c } = _triangle;
           a.fromBufferAttribute(positionAttr, indexArr[0]);
-          b.fromBufferAttribute(positionAttr, indexArr[1]);
+          b2.fromBufferAttribute(positionAttr, indexArr[1]);
           c.fromBufferAttribute(positionAttr, indexArr[2]);
           _triangle.getNormal(_normal);
           hashes[0] = `${Math.round(a.x * precision)},${Math.round(a.y * precision)},${Math.round(a.z * precision)}`;
-          hashes[1] = `${Math.round(b.x * precision)},${Math.round(b.y * precision)},${Math.round(b.z * precision)}`;
+          hashes[1] = `${Math.round(b2.x * precision)},${Math.round(b2.y * precision)},${Math.round(b2.z * precision)}`;
           hashes[2] = `${Math.round(c.x * precision)},${Math.round(c.y * precision)},${Math.round(c.z * precision)}`;
           if (hashes[0] === hashes[1] || hashes[1] === hashes[2] || hashes[2] === hashes[0]) {
             continue;
@@ -19924,9 +20035,9 @@
     }
   }
   function isEar(ear) {
-    const a = ear.prev, b = ear, c = ear.next;
-    if (area(a, b, c) >= 0) return false;
-    const ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y;
+    const a = ear.prev, b2 = ear, c = ear.next;
+    if (area(a, b2, c) >= 0) return false;
+    const ax = a.x, bx = b2.x, cx = c.x, ay = a.y, by = b2.y, cy = c.y;
     const x0 = ax < bx ? ax < cx ? ax : cx : bx < cx ? bx : cx, y0 = ay < by ? ay < cy ? ay : cy : by < cy ? by : cy, x1 = ax > bx ? ax > cx ? ax : cx : bx > cx ? bx : cx, y1 = ay > by ? ay > cy ? ay : cy : by > cy ? by : cy;
     let p = c.next;
     while (p !== a) {
@@ -19936,9 +20047,9 @@
     return true;
   }
   function isEarHashed(ear, minX, minY, invSize) {
-    const a = ear.prev, b = ear, c = ear.next;
-    if (area(a, b, c) >= 0) return false;
-    const ax = a.x, bx = b.x, cx = c.x, ay = a.y, by = b.y, cy = c.y;
+    const a = ear.prev, b2 = ear, c = ear.next;
+    if (area(a, b2, c) >= 0) return false;
+    const ax = a.x, bx = b2.x, cx = c.x, ay = a.y, by = b2.y, cy = c.y;
     const x0 = ax < bx ? ax < cx ? ax : cx : bx < cx ? bx : cx, y0 = ay < by ? ay < cy ? ay : cy : by < cy ? by : cy, x1 = ax > bx ? ax > cx ? ax : cx : bx > cx ? bx : cx, y1 = ay > by ? ay > cy ? ay : cy : by > cy ? by : cy;
     const minZ = zOrder(x0, y0, minX, minY, invSize), maxZ = zOrder(x1, y1, minX, minY, invSize);
     let p = ear.prevZ, n = ear.nextZ;
@@ -19961,14 +20072,14 @@
   function cureLocalIntersections(start, triangles, dim) {
     let p = start;
     do {
-      const a = p.prev, b = p.next.next;
-      if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
+      const a = p.prev, b2 = p.next.next;
+      if (!equals(a, b2) && intersects(a, p, p.next, b2) && locallyInside(a, b2) && locallyInside(b2, a)) {
         triangles.push(a.i / dim | 0);
         triangles.push(p.i / dim | 0);
-        triangles.push(b.i / dim | 0);
+        triangles.push(b2.i / dim | 0);
         removeNode(p);
         removeNode(p.next);
-        p = start = b;
+        p = start = b2;
       }
       p = p.next;
     } while (p !== start);
@@ -19977,30 +20088,30 @@
   function splitEarcut(start, triangles, dim, minX, minY, invSize) {
     let a = start;
     do {
-      let b = a.next.next;
-      while (b !== a.prev) {
-        if (a.i !== b.i && isValidDiagonal(a, b)) {
-          let c = splitPolygon(a, b);
+      let b2 = a.next.next;
+      while (b2 !== a.prev) {
+        if (a.i !== b2.i && isValidDiagonal(a, b2)) {
+          let c = splitPolygon(a, b2);
           a = filterPoints(a, a.next);
           c = filterPoints(c, c.next);
           earcutLinked(a, triangles, dim, minX, minY, invSize, 0);
           earcutLinked(c, triangles, dim, minX, minY, invSize, 0);
           return;
         }
-        b = b.next;
+        b2 = b2.next;
       }
       a = a.next;
     } while (a !== start);
   }
   function eliminateHoles(data, holeIndices, outerNode, dim) {
     const queue = [];
-    let i, len, start, end, list;
+    let i, len, start, end, list2;
     for (i = 0, len = holeIndices.length; i < len; i++) {
       start = holeIndices[i] * dim;
       end = i < len - 1 ? holeIndices[i + 1] * dim : data.length;
-      list = linkedList(data, start, end, dim, false);
-      if (list === list.next) list.steiner = true;
-      queue.push(getLeftmost(list));
+      list2 = linkedList(data, start, end, dim, false);
+      if (list2 === list2.next) list2.steiner = true;
+      queue.push(getLeftmost(list2));
     }
     queue.sort(compareX);
     for (i = 0; i < queue.length; i++) {
@@ -20008,8 +20119,8 @@
     }
     return outerNode;
   }
-  function compareX(a, b) {
-    return a.x - b.x;
+  function compareX(a, b2) {
+    return a.x - b2.x;
   }
   function eliminateHole(hole, outerNode) {
     const bridge = findHoleBridge(hole, outerNode);
@@ -20065,11 +20176,11 @@
     p.prevZ = null;
     sortLinked(p);
   }
-  function sortLinked(list) {
+  function sortLinked(list2) {
     let i, p, q, e, tail, numMerges, pSize, qSize, inSize = 1;
     do {
-      p = list;
-      list = null;
+      p = list2;
+      list2 = null;
       tail = null;
       numMerges = 0;
       while (p) {
@@ -20093,7 +20204,7 @@
             qSize--;
           }
           if (tail) tail.nextZ = e;
-          else list = e;
+          else list2 = e;
           e.prevZ = tail;
           tail = e;
         }
@@ -20102,7 +20213,7 @@
       tail.nextZ = null;
       inSize *= 2;
     } while (numMerges > 1);
-    return list;
+    return list2;
   }
   function zOrder(x, y, minX, minY, invSize) {
     x = (x - minX) * invSize | 0;
@@ -20128,11 +20239,11 @@
   function pointInTriangle(ax, ay, bx, by, cx, cy, px2, py2) {
     return (cx - px2) * (ay - py2) >= (ax - px2) * (cy - py2) && (ax - px2) * (by - py2) >= (bx - px2) * (ay - py2) && (bx - px2) * (cy - py2) >= (cx - px2) * (by - py2);
   }
-  function isValidDiagonal(a, b) {
-    return a.next.i !== b.i && a.prev.i !== b.i && !intersectsPolygon(a, b) && // dones't intersect other edges
-    (locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && // locally visible
-    (area(a.prev, a, b.prev) || area(a, b.prev, b)) || // does not create opposite-facing sectors
-    equals(a, b) && area(a.prev, a, a.next) > 0 && area(b.prev, b, b.next) > 0);
+  function isValidDiagonal(a, b2) {
+    return a.next.i !== b2.i && a.prev.i !== b2.i && !intersectsPolygon(a, b2) && // dones't intersect other edges
+    (locallyInside(a, b2) && locallyInside(b2, a) && middleInside(a, b2) && // locally visible
+    (area(a.prev, a, b2.prev) || area(a, b2.prev, b2)) || // does not create opposite-facing sectors
+    equals(a, b2) && area(a.prev, a, a.next) > 0 && area(b2.prev, b2, b2.next) > 0);
   }
   function area(p, q, r) {
     return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y);
@@ -20158,20 +20269,20 @@
   function sign(num) {
     return num > 0 ? 1 : num < 0 ? -1 : 0;
   }
-  function intersectsPolygon(a, b) {
+  function intersectsPolygon(a, b2) {
     let p = a;
     do {
-      if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i && intersects(p, p.next, a, b)) return true;
+      if (p.i !== a.i && p.next.i !== a.i && p.i !== b2.i && p.next.i !== b2.i && intersects(p, p.next, a, b2)) return true;
       p = p.next;
     } while (p !== a);
     return false;
   }
-  function locallyInside(a, b) {
-    return area(a.prev, a, a.next) < 0 ? area(a, b, a.next) >= 0 && area(a, a.prev, b) >= 0 : area(a, b, a.prev) < 0 || area(a, a.next, b) < 0;
+  function locallyInside(a, b2) {
+    return area(a.prev, a, a.next) < 0 ? area(a, b2, a.next) >= 0 && area(a, a.prev, b2) >= 0 : area(a, b2, a.prev) < 0 || area(a, a.next, b2) < 0;
   }
-  function middleInside(a, b) {
+  function middleInside(a, b2) {
     let p = a, inside = false;
-    const px2 = (a.x + b.x) / 2, py2 = (a.y + b.y) / 2;
+    const px2 = (a.x + b2.x) / 2, py2 = (a.y + b2.y) / 2;
     do {
       if (p.y > py2 !== p.next.y > py2 && p.next.y !== p.y && px2 < (p.next.x - p.x) * (py2 - p.y) / (p.next.y - p.y) + p.x)
         inside = !inside;
@@ -20179,17 +20290,17 @@
     } while (p !== a);
     return inside;
   }
-  function splitPolygon(a, b) {
-    const a2 = new Node(a.i, a.x, a.y), b2 = new Node(b.i, b.x, b.y), an = a.next, bp = b.prev;
-    a.next = b;
-    b.prev = a;
-    a2.next = an;
-    an.prev = a2;
-    b2.next = a2;
-    a2.prev = b2;
-    bp.next = b2;
-    b2.prev = bp;
-    return b2;
+  function splitPolygon(a, b2) {
+    const a2 = new Node(a.i, a.x, a.y), b22 = new Node(b2.i, b2.x, b2.y), an2 = a.next, bp = b2.prev;
+    a.next = b2;
+    b2.prev = a;
+    a2.next = an2;
+    an2.prev = a2;
+    b22.next = a2;
+    a2.prev = b22;
+    bp.next = b22;
+    b22.prev = bp;
+    return b22;
   }
   function insertNode(i, x, y, last) {
     const p = new Node(i, x, y);
@@ -20416,8 +20527,8 @@
           holesMovements.push(oneHoleMovements);
           verticesMovements = verticesMovements.concat(oneHoleMovements);
         }
-        for (let b = 0; b < bevelSegments; b++) {
-          const t = b / bevelSegments;
+        for (let b2 = 0; b2 < bevelSegments; b2++) {
+          const t = b2 / bevelSegments;
           const z = bevelThickness * Math.cos(t * Math.PI / 2);
           const bs2 = bevelSize * Math.sin(t * Math.PI / 2) + bevelOffset;
           for (let i = 0, il = contour.length; i < il; i++) {
@@ -20458,8 +20569,8 @@
             }
           }
         }
-        for (let b = bevelSegments - 1; b >= 0; b--) {
-          const t = b / bevelSegments;
+        for (let b2 = bevelSegments - 1; b2 >= 0; b2--) {
+          const t = b2 / bevelSegments;
           const z = bevelThickness * Math.cos(t * Math.PI / 2);
           const bs2 = bevelSize * Math.sin(t * Math.PI / 2) + bevelOffset;
           for (let i = 0, il = contour.length; i < il; i++) {
@@ -20529,8 +20640,8 @@
             for (let s = 0, sl = steps + bevelSegments * 2; s < sl; s++) {
               const slen1 = vlen * s;
               const slen2 = vlen * (s + 1);
-              const a = layeroffset + j + slen1, b = layeroffset + k + slen1, c = layeroffset + k + slen2, d = layeroffset + j + slen2;
-              f4(a, b, c, d);
+              const a = layeroffset + j + slen1, b2 = layeroffset + k + slen1, c = layeroffset + k + slen2, d = layeroffset + j + slen2;
+              f4(a, b2, c, d);
             }
           }
         }
@@ -20539,9 +20650,9 @@
           placeholder.push(y);
           placeholder.push(z);
         }
-        function f3(a, b, c) {
+        function f3(a, b2, c) {
           addVertex(a);
-          addVertex(b);
+          addVertex(b2);
           addVertex(c);
           const nextIndex = verticesArray.length / 3;
           const uvs = uvgen.generateTopUV(scope, verticesArray, nextIndex - 3, nextIndex - 2, nextIndex - 1);
@@ -20549,11 +20660,11 @@
           addUV(uvs[1]);
           addUV(uvs[2]);
         }
-        function f4(a, b, c, d) {
+        function f4(a, b2, c, d) {
           addVertex(a);
-          addVertex(b);
+          addVertex(b2);
           addVertex(d);
-          addVertex(b);
+          addVertex(b2);
           addVertex(c);
           addVertex(d);
           const nextIndex = verticesArray.length / 3;
@@ -20757,11 +20868,11 @@
         for (let i = 0; i < thetaSegments; i++) {
           const segment = i + thetaSegmentLevel;
           const a = segment;
-          const b = segment + thetaSegments + 1;
+          const b2 = segment + thetaSegments + 1;
           const c = segment + thetaSegments + 2;
           const d = segment + 1;
-          indices.push(a, b, d);
-          indices.push(b, c, d);
+          indices.push(a, b2, d);
+          indices.push(b2, c, d);
         }
       }
       this.setIndex(indices);
@@ -20834,9 +20945,9 @@
         for (let i = 0, l = faces.length; i < l; i++) {
           const face = faces[i];
           const a = face[0] + indexOffset;
-          const b = face[1] + indexOffset;
+          const b2 = face[1] + indexOffset;
           const c = face[2] + indexOffset;
-          indices.push(a, b, c);
+          indices.push(a, b2, c);
           groupCount += 3;
         }
       }
@@ -20921,11 +21032,11 @@
       for (let iy = 0; iy < heightSegments; iy++) {
         for (let ix = 0; ix < widthSegments; ix++) {
           const a = grid[iy][ix + 1];
-          const b = grid[iy][ix];
+          const b2 = grid[iy][ix];
           const c = grid[iy + 1][ix];
           const d = grid[iy + 1][ix + 1];
-          if (iy !== 0 || thetaStart > 0) indices.push(a, b, d);
-          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b, c, d);
+          if (iy !== 0 || thetaStart > 0) indices.push(a, b2, d);
+          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b2, c, d);
         }
       }
       this.setIndex(indices);
@@ -20940,47 +21051,6 @@
     }
     static fromJSON(data) {
       return new SphereGeometry(data.radius, data.widthSegments, data.heightSegments, data.phiStart, data.phiLength, data.thetaStart, data.thetaLength);
-    }
-  }
-  class TetrahedronGeometry extends PolyhedronGeometry {
-    constructor(radius = 1, detail = 0) {
-      const vertices = [
-        1,
-        1,
-        1,
-        -1,
-        -1,
-        1,
-        -1,
-        1,
-        -1,
-        1,
-        -1,
-        -1
-      ];
-      const indices = [
-        2,
-        1,
-        0,
-        0,
-        3,
-        2,
-        1,
-        3,
-        0,
-        2,
-        3,
-        1
-      ];
-      super(vertices, indices, radius, detail);
-      this.type = "TetrahedronGeometry";
-      this.parameters = {
-        radius,
-        detail
-      };
-    }
-    static fromJSON(data) {
-      return new TetrahedronGeometry(data.radius, data.detail);
     }
   }
   class TorusGeometry extends BufferGeometry {
@@ -21022,11 +21092,11 @@
       for (let j = 1; j <= radialSegments; j++) {
         for (let i = 1; i <= tubularSegments; i++) {
           const a = (tubularSegments + 1) * j + i - 1;
-          const b = (tubularSegments + 1) * (j - 1) + i - 1;
+          const b2 = (tubularSegments + 1) * (j - 1) + i - 1;
           const c = (tubularSegments + 1) * (j - 1) + i;
           const d = (tubularSegments + 1) * j + i;
-          indices.push(a, b, d);
-          indices.push(b, c, d);
+          indices.push(a, b2, d);
+          indices.push(b2, c, d);
         }
       }
       this.setIndex(indices);
@@ -21350,104 +21420,6 @@
       return object;
     }
   }
-  const _projScreenMatrix = /* @__PURE__ */ new Matrix4();
-  const _lightPositionWorld = /* @__PURE__ */ new Vector3();
-  const _lookTarget = /* @__PURE__ */ new Vector3();
-  class PointLightShadow extends LightShadow {
-    constructor() {
-      super(new PerspectiveCamera(90, 1, 0.5, 500));
-      this.isPointLightShadow = true;
-      this._frameExtents = new Vector2(4, 2);
-      this._viewportCount = 6;
-      this._viewports = [
-        // These viewports map a cube-map onto a 2D texture with the
-        // following orientation:
-        //
-        //  xzXZ
-        //   y Y
-        //
-        // X - Positive x direction
-        // x - Negative x direction
-        // Y - Positive y direction
-        // y - Negative y direction
-        // Z - Positive z direction
-        // z - Negative z direction
-        // positive X
-        new Vector4(2, 1, 1, 1),
-        // negative X
-        new Vector4(0, 1, 1, 1),
-        // positive Z
-        new Vector4(3, 1, 1, 1),
-        // negative Z
-        new Vector4(1, 1, 1, 1),
-        // positive Y
-        new Vector4(3, 0, 1, 1),
-        // negative Y
-        new Vector4(1, 0, 1, 1)
-      ];
-      this._cubeDirections = [
-        new Vector3(1, 0, 0),
-        new Vector3(-1, 0, 0),
-        new Vector3(0, 0, 1),
-        new Vector3(0, 0, -1),
-        new Vector3(0, 1, 0),
-        new Vector3(0, -1, 0)
-      ];
-      this._cubeUps = [
-        new Vector3(0, 1, 0),
-        new Vector3(0, 1, 0),
-        new Vector3(0, 1, 0),
-        new Vector3(0, 1, 0),
-        new Vector3(0, 0, 1),
-        new Vector3(0, 0, -1)
-      ];
-    }
-    updateMatrices(light, viewportIndex = 0) {
-      const camera2 = this.camera;
-      const shadowMatrix = this.matrix;
-      const far = light.distance || camera2.far;
-      if (far !== camera2.far) {
-        camera2.far = far;
-        camera2.updateProjectionMatrix();
-      }
-      _lightPositionWorld.setFromMatrixPosition(light.matrixWorld);
-      camera2.position.copy(_lightPositionWorld);
-      _lookTarget.copy(camera2.position);
-      _lookTarget.add(this._cubeDirections[viewportIndex]);
-      camera2.up.copy(this._cubeUps[viewportIndex]);
-      camera2.lookAt(_lookTarget);
-      camera2.updateMatrixWorld();
-      shadowMatrix.makeTranslation(-_lightPositionWorld.x, -_lightPositionWorld.y, -_lightPositionWorld.z);
-      _projScreenMatrix.multiplyMatrices(camera2.projectionMatrix, camera2.matrixWorldInverse);
-      this._frustum.setFromProjectionMatrix(_projScreenMatrix);
-    }
-  }
-  class PointLight extends Light {
-    constructor(color, intensity, distance = 0, decay = 2) {
-      super(color, intensity);
-      this.isPointLight = true;
-      this.type = "PointLight";
-      this.distance = distance;
-      this.decay = decay;
-      this.shadow = new PointLightShadow();
-    }
-    get power() {
-      return this.intensity * 4 * Math.PI;
-    }
-    set power(power) {
-      this.intensity = power / (4 * Math.PI);
-    }
-    dispose() {
-      this.shadow.dispose();
-    }
-    copy(source, recursive) {
-      super.copy(source, recursive);
-      this.distance = source.distance;
-      this.decay = source.decay;
-      this.shadow = source.shadow.clone();
-      return this;
-    }
-  }
   class DirectionalLightShadow extends LightShadow {
     constructor() {
       super(new OrthographicCamera(-5, 5, 5, -5, 0.5, 500));
@@ -21566,8 +21538,8 @@
       return intersects2;
     }
   }
-  function ascSort(a, b) {
-    return a.distance - b.distance;
+  function ascSort(a, b2) {
+    return a.distance - b2.distance;
   }
   function intersectObject(object, raycaster2, intersects2, recursive) {
     if (object.layers.test(raycaster2.layers)) {
@@ -22842,7 +22814,33 @@
       }
       this.calculateMetrics(ast);
       this.detectObjectInstantiation(ast, code, "python");
+      this.markPythonInterfaces(ast);
       return ast;
+    }
+    /**
+     * Python has no `interface` keyword. Its equivalents are a typing.Protocol class, or an
+     * ABC whose methods are all @abstractmethod with no state of its own — treat those as interfaces.
+     */
+    markPythonInterfaces(ast) {
+      const visit = (node) => {
+        (node.children || []).forEach((c) => {
+          if (c && (c.type === "class" || c.type === "abstractClass")) {
+            const methods = (c.children || []).filter((m) => m.type === "method");
+            const bases = c.inherits || [];
+            const isProtocol = bases.some((b2) => /(^|\.)Protocol(\[|$)/.test(b2));
+            const pureAbstract = c.type === "abstractClass" && methods.length > 0 && methods.every((m) => m.isAbstract) && !(c.members || []).length;
+            if (isProtocol || pureAbstract) {
+              c.type = "interface";
+              methods.forEach((m) => {
+                m.isAbstract = true;
+              });
+            }
+            c.inherits = bases.filter((b2) => !/^(abc\.)?ABC$|^(abc\.)?ABCMeta$|^metaclass\s*=|^object$|(^|\.)Protocol(\[.*)?$/.test(b2));
+            visit(c);
+          }
+        });
+      };
+      visit(ast);
     }
     parsePHP(code) {
       const lines = code.split("\n");
@@ -23762,6 +23760,28 @@
       return ast;
     }
   }
+  const WINDOW_GLASS = {
+    public: new MeshBasicMaterial({ color: 10475775, transparent: true, depthWrite: false, side: DoubleSide }),
+    protected: new MeshBasicMaterial({ color: 15265526, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide })
+  };
+  let windowTile = null;
+  function getWindowTile() {
+    if (windowTile) return windowTile;
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#2b2f38";
+    g.fillRect(8, 13, 48, 38);
+    g.fillStyle = "#ffffff";
+    g.fillRect(11, 16, 42, 32);
+    windowTile = new CanvasTexture(c);
+    windowTile.wrapS = windowTile.wrapT = RepeatWrapping;
+    windowTile.colorSpace = SRGBColorSpace;
+    windowTile.anisotropy = 8;
+    WINDOW_GLASS.public.map = WINDOW_GLASS.protected.map = windowTile;
+    WINDOW_GLASS.public.needsUpdate = WINDOW_GLASS.protected.needsUpdate = true;
+    return windowTile;
+  }
   class CodeCityVisualizer {
     constructor(scene2) {
       this.scene = scene2;
@@ -23928,7 +23948,8 @@
       }
       const parentMethodNames = new Set(this.getMethodNames(parentNode));
       const explicitInheritedFlag = methodNode.isInherited === true || methodNode.inheritedFrom === true || methodNode.inheritedFromClass;
-      const isOverride = parentMethodNames.has(methodNode.name) || !!methodNode.overrides || Array.isArray(methodNode.modifiers) && methodNode.modifiers.includes("override");
+      const isCtor = methodNode.isConstructor || methodNode.type === "constructor";
+      const isOverride = !isCtor && (parentMethodNames.has(methodNode.name) || !!methodNode.overrides || Array.isArray(methodNode.modifiers) && methodNode.modifiers.includes("override"));
       if (explicitInheritedFlag && !isOverride) {
         return {
           markerType: "inherited",
@@ -24361,7 +24382,7 @@
       const districtArray = Array.from(districts.values());
       if (districtArray.length > 5) {
         const sorted = districtArray.sort(
-          (a, b) => b.buildings.length - a.buildings.length
+          (a, b2) => b2.buildings.length - a.buildings.length
         );
         const mainDistricts = sorted.slice(0, 4);
         const otherBuildings = sorted.slice(4).flatMap((d) => d.buildings);
@@ -24459,11 +24480,11 @@
         }
       });
       if (buildings.length > 1) {
-        buildings.sort((a, b) => {
-          if (Math.abs(a.position.z - b.position.z) < 1) {
-            return a.position.x - b.position.x;
+        buildings.sort((a, b2) => {
+          if (Math.abs(a.position.z - b2.position.z) < 1) {
+            return a.position.x - b2.position.x;
           }
-          return a.position.z - b.position.z;
+          return a.position.z - b2.position.z;
         });
         for (let i = 0; i < buildings.length - 1; i++) {
           const from = buildings[i];
@@ -24570,10 +24591,18 @@
       const totalFloorHeight = floorHeight + complexityHeight + lineCountHeight;
       const baseHeight = 1.5;
       const separatorHeight = 0.5;
-      const totalHeight = baseHeight + numFloors * totalFloorHeight + (numFloors - 1) * separatorHeight;
+      const inheritedFloors = this.getInheritedMethods(classNode);
+      const GHOST_H = 3;
+      const ghostStack = inheritedFloors.length * (GHOST_H + separatorHeight);
+      const totalHeight = baseHeight + ghostStack + numFloors * totalFloorHeight + (numFloors - 1) * separatorHeight;
       buildingGroup.userData._width = width;
       buildingGroup.userData._depth = depth;
       buildingGroup.userData._totalHeight = totalHeight;
+      if (classNode.type === "interface") {
+        this.buildLicencePlaque(buildingGroup, classNode, width, depth);
+        this.cityGroup.add(buildingGroup);
+        return buildingGroup;
+      }
       let baseColor;
       if (classNode.type === "abstractClass") {
         baseColor = 9133302;
@@ -24605,26 +24634,14 @@
           (familyMeta == null ? void 0 : familyMeta.depth) || 0,
           classNode
         );
-        const stripeMaterial = new MeshBasicMaterial({
-          color: familyStyle.stripeColor,
-          transparent: false,
-          opacity: 1
-        });
-        for (let i = 0; i < 3; i++) {
-          const stripe = new Mesh(
-            new BoxGeometry(width * 1.01, 0.18, depth * 1.01),
-            stripeMaterial
-          );
-          stripe.position.y = baseHeight + (i + 1) * totalHeight / 4;
-          stripe.userData.inheritanceFamilyStripe = true;
-          stripe.userData.indicatorType = "inheritance-stripe";
-          stripe.userData.node = classNode;
-          stripe.userData.familyRoot = familyStyle._rootName || null;
-          buildingGroup.add(stripe);
-        }
       }
+      let ghostY = baseHeight;
+      inheritedFloors.forEach(({ method, from }) => {
+        this.addInheritedFloor(buildingGroup, method, from, classNode, width, depth, GHOST_H, ghostY, familyStyle);
+        ghostY += GHOST_H + separatorHeight;
+      });
       if (classNode.children && classNode.children.length > 0) {
-        let currentY = baseHeight;
+        let currentY = baseHeight + ghostStack;
         let floorCount = 0;
         for (const child of classNode.children) {
           if (child.type === "method") {
@@ -24671,7 +24688,7 @@
             width,
             depth,
             floorHeight,
-            baseHeight
+            baseHeight + ghostStack
           );
           buildingGroup.add(emptyFloor);
         }
@@ -24680,10 +24697,14 @@
           width,
           depth,
           floorHeight,
-          baseHeight
+          baseHeight + ghostStack
         );
         buildingGroup.add(emptyFloor);
       }
+      if (classNode.type === "abstractClass" || classNode.isAbstract) {
+        this.addScaffolding(buildingGroup, width, depth);
+      }
+      if ((classNode.implements || []).length) this.addLicencePlates(buildingGroup, classNode, width, depth, baseHeight);
       if (classNode.members && classNode.members.length > 0) {
         this.addMembersAroundBuilding(
           buildingGroup,
@@ -24937,17 +24958,19 @@
         height,
         depth * 0.95
       );
+      const hollow = !!methodNode.isAbstract;
       const floorMaterial = new MeshPhongMaterial({
         color: floorColor,
         emissive: floorColor,
         emissiveIntensity: 0.35,
-        transparent: false,
-        opacity: 1,
+        transparent: hollow,
+        opacity: hollow ? 0.16 : 1,
+        depthWrite: !hollow,
         shininess: 60
       });
       const floor = new Mesh(floorGeometry, floorMaterial);
       floor.position.y = yPosition + height / 2;
-      floor.castShadow = true;
+      floor.castShadow = !hollow;
       floor.receiveShadow = true;
       floor.userData.node = methodNode;
       floor.userData.isMainFloorMesh = true;
@@ -24956,143 +24979,6 @@
       floor.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
       floor.userData.parentClassName = inheritanceInfo.parentName || null;
       floorGroup.add(floor);
-      if (inheritanceInfo.markerType === "override") {
-        const markerStrip = new Mesh(
-          new BoxGeometry(width * 0.9, 0.18, 0.2),
-          new MeshBasicMaterial({
-            color: 16746496,
-            emissive: 16746496,
-            emissiveIntensity: 1.6
-          })
-        );
-        markerStrip.position.set(0, yPosition + height / 2 + 0.15, depth / 2 + 0.45);
-        markerStrip.userData.inheritanceMethodMarker = true;
-        markerStrip.userData.markerType = "override";
-        markerStrip.userData.node = methodNode;
-        markerStrip.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        markerStrip.userData.parentClassName = inheritanceInfo.parentName || null;
-        floorGroup.add(markerStrip);
-        const markerIcon = new Mesh(
-          new ConeGeometry(0.25, 0.55, 6),
-          new MeshBasicMaterial({
-            color: 16746496,
-            emissive: 16746496,
-            emissiveIntensity: 2,
-            depthTest: false
-          })
-        );
-        markerIcon.position.set(-width / 2 + 0.65, yPosition + height / 2 + 0.6, depth / 2 + 0.32);
-        markerIcon.userData.inheritanceMethodMarker = true;
-        markerIcon.userData.markerType = "override";
-        markerIcon.userData.node = methodNode;
-        markerIcon.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        markerIcon.userData.parentClassName = inheritanceInfo.parentName || null;
-        floorGroup.add(markerIcon);
-      } else if (inheritanceInfo.markerType === "inherited") {
-        const markerStrip = new Mesh(
-          new BoxGeometry(width * 0.9, 0.16, 0.2),
-          new MeshBasicMaterial({
-            color: 43775,
-            emissive: 43775,
-            emissiveIntensity: 1.4
-          })
-        );
-        markerStrip.position.set(0, yPosition + height / 2 + 0.15, depth / 2 + 0.45);
-        markerStrip.userData.inheritanceMethodMarker = true;
-        markerStrip.userData.markerType = "inherited";
-        markerStrip.userData.node = methodNode;
-        markerStrip.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        markerStrip.userData.parentClassName = inheritanceInfo.parentName || null;
-        floorGroup.add(markerStrip);
-        const markerIcon = new Mesh(
-          new BoxGeometry(0.35, 0.35, 0.35),
-          new MeshBasicMaterial({
-            color: 43775,
-            emissive: 43775,
-            emissiveIntensity: 2,
-            depthTest: false
-          })
-        );
-        markerIcon.position.set(-width / 2 + 0.65, yPosition + height / 2 + 0.6, depth / 2 + 0.32);
-        markerIcon.userData.inheritanceMethodMarker = true;
-        markerIcon.userData.markerType = "inherited";
-        markerIcon.userData.node = methodNode;
-        markerIcon.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        markerIcon.userData.parentClassName = inheritanceInfo.parentName || null;
-        floorGroup.add(markerIcon);
-      }
-      if (methodNode.access) {
-        console.log(
-          `🔵 Creating access modifier: ${methodNode.access}, color:`,
-          this.getAccessModifierColor(methodNode.access).toString(16)
-        );
-        const accessColor = this.getAccessModifierColor(methodNode.access);
-        let accessGeometry;
-        if (methodNode.access === "public") {
-          accessGeometry = new SphereGeometry(1, 16, 16);
-        } else if (methodNode.access === "protected") {
-          accessGeometry = new TetrahedronGeometry(1.2);
-        } else if (methodNode.access === "private") {
-          accessGeometry = new OctahedronGeometry(1);
-        } else {
-          accessGeometry = new SphereGeometry(1, 16, 16);
-        }
-        const accessIndicator = new Mesh(
-          accessGeometry,
-          new MeshBasicMaterial({
-            color: accessColor,
-            emissive: accessColor,
-            emissiveIntensity: 3.5,
-            // Extremely bright
-            transparent: false,
-            opacity: 1,
-            depthTest: false
-            // Render on top
-          })
-        );
-        const xPos = width / 2 - 1.5;
-        const yPos = yPosition + height / 2 + 2.5;
-        const zPos = depth / 2 - 1.5;
-        accessIndicator.position.set(xPos, yPos, zPos);
-        accessIndicator.renderOrder = 999;
-        console.log(`   ✅ Access indicator positioned at:`, {
-          x: xPos,
-          y: yPos,
-          z: zPos
-        });
-        accessIndicator.userData.node = methodNode;
-        accessIndicator.userData.oopConcept = "encapsulation";
-        accessIndicator.userData.indicatorType = `access-${methodNode.access || "public"}`;
-        accessIndicator.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        floorGroup.add(accessIndicator);
-        console.log(
-          `   ✅ Access indicator added to floorGroup. FloorGroup has ${floorGroup.children.length} children`
-        );
-      }
-      const hasOverride = methodNode.overrides || ((_a = methodNode.modifiers) == null ? void 0 : _a.includes("override"));
-      if (hasOverride) {
-        const teal = new MeshBasicMaterial({ color: 58824 });
-        const tealBright = new MeshBasicMaterial({ color: 65488, depthTest: false });
-        const pole = new Mesh(new CylinderGeometry(0.22, 0.22, height * 0.85, 8), teal);
-        pole.position.set(-width / 2 + 1.1, yPosition + height * 0.42, depth / 2 + 0.4);
-        pole.userData.node = methodNode;
-        pole.userData.indicatorType = "override";
-        pole.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
-        floorGroup.add(pole);
-        const arrow = new Mesh(new ConeGeometry(0.75, 1.5, 8), tealBright);
-        arrow.position.set(-width / 2 + 1.1, yPosition + height * 0.85 + 0.75, depth / 2 + 0.4);
-        arrow.renderOrder = 100;
-        arrow.userData.node = methodNode;
-        arrow.userData.indicatorType = "override";
-        arrow.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
-        floorGroup.add(arrow);
-        const stripe = new Mesh(new BoxGeometry(width * 0.95, 0.45, 0.22), teal);
-        stripe.position.set(0, yPosition + height / 2, depth / 2 + 0.12);
-        stripe.userData.node = methodNode;
-        stripe.userData.indicatorType = "override";
-        stripe.userData.ownerClassName = ownerClassNode ? ownerClassNode.name : null;
-        floorGroup.add(stripe);
-      }
       if (methodNode.isVirtual) {
         const virtualIndicator = new Mesh(
           new OctahedronGeometry(1),
@@ -25116,35 +25002,6 @@
         virtualIndicator.userData.indicatorType = "polymorphism-virtual";
         virtualIndicator.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
         floorGroup.add(virtualIndicator);
-      }
-      if (methodNode.isAbstract && !methodNode.isConstructor) {
-        console.log(`⬜ Creating ABSTRACT indicator (yellow frame)`);
-        const abstractFrame = new LineSegments(
-          new EdgesGeometry(new BoxGeometry(1.2, 1.2, 1.2)),
-          new LineBasicMaterial({
-            color: 16776960,
-            linewidth: 3
-          })
-        );
-        abstractFrame.position.set(
-          -width / 2 + 1,
-          yPosition + height / 2 + 1,
-          depth / 2 - 1
-        );
-        abstractFrame.userData.node = methodNode;
-        abstractFrame.userData.oopConcept = "polymorphism-abstract";
-        abstractFrame.userData.indicatorType = "polymorphism-abstract";
-        abstractFrame.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        floorGroup.add(abstractFrame);
-        const abstractHitArea = new Mesh(
-          new BoxGeometry(1.4, 1.4, 1.4),
-          new MeshBasicMaterial({ visible: false })
-        );
-        abstractHitArea.position.copy(abstractFrame.position);
-        abstractHitArea.userData.node = methodNode;
-        abstractHitArea.userData.indicatorType = "polymorphism-abstract";
-        abstractHitArea.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
-        floorGroup.add(abstractHitArea);
       }
       if (methodNode.isConstructor === true || methodNode.isConstructor) {
         console.log(
@@ -25186,7 +25043,7 @@
       const outline = new Mesh(outlineGeometry, outlineMaterial);
       outline.position.y = yPosition + height / 2;
       outline.userData.isOutlineMesh = true;
-      floorGroup.add(outline);
+      if (!hollow) floorGroup.add(outline);
       const separatorHeight = 0.4;
       const separatorGeometry = new BoxGeometry(
         width * 0.99,
@@ -25194,11 +25051,13 @@
         depth * 0.99
       );
       const separatorMaterial = new MeshPhongMaterial({
-        color: 16777215,
-        // Bright white separator line (stands out against dark base)
-        emissive: 16777215,
-        emissiveIntensity: 0.8,
-        // Brighter separator
+        // Bright white separator line — but dim construction-yellow on an empty (see-through)
+        // floor, where you'd otherwise look straight at two glowing slabs
+        color: hollow ? 16436245 : 16777215,
+        emissive: hollow ? 4009984 : 16777215,
+        emissiveIntensity: hollow ? 1 : 0.8,
+        transparent: hollow,
+        opacity: hollow ? 0.55 : 1,
         shininess: 100
       });
       const separator = new Mesh(separatorGeometry, separatorMaterial);
@@ -25221,15 +25080,37 @@
       gap.position.y = yPosition + height + separatorHeight * 0.75;
       floorGroup.add(gap);
       const edgeGeometry = new EdgesGeometry(floorGeometry);
+      const renovated = !methodNode.isConstructor && (inheritanceInfo.markerType === "override" || !!methodNode.overrides || !!((_a = methodNode.modifiers) == null ? void 0 : _a.includes("override")));
       const edgeMaterial = new LineBasicMaterial({
-        color: 16777215,
-        // White edges
+        // construction-yellow outline for an empty floor, teal for a renovated one
+        color: hollow ? 16436245 : renovated ? 58824 : 16777215,
         linewidth: 3
       });
+      if (renovated) {
+        const trim = new MeshBasicMaterial({ color: 2883552 });
+        const tag = (m) => {
+          m.userData.renovationTrim = true;
+          m.userData.node = methodNode;
+          m.userData.ownerClassName = (ownerClassNode == null ? void 0 : ownerClassNode.name) || null;
+          m.userData.indicatorType = "override";
+          floorGroup.add(m);
+        };
+        const bw = width * 1.1, bd = depth * 1.1, bh = 0.4;
+        for (const ty of [yPosition + bh / 2, yPosition + height - bh / 2]) {
+          const band = new Mesh(new BoxGeometry(bw, bh, bd), trim);
+          band.position.y = ty;
+          tag(band);
+        }
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          const post = new Mesh(new BoxGeometry(0.4, height, 0.4), trim);
+          post.position.set(sx * (bw / 2 - 0.2), yPosition + height / 2, sz * (bd / 2 - 0.2));
+          tag(post);
+        }
+      }
       const edges = new LineSegments(edgeGeometry, edgeMaterial);
       edges.position.y = yPosition + height / 2;
       floorGroup.add(edges);
-      this.addWindows(floorGroup, width, depth, yPosition + height / 2, height);
+      this.addWindows(floorGroup, width, depth, yPosition + height / 2, height, methodNode.isAbstract ? "private" : methodNode.access || "public");
       let methodLabelText = methodNode.name || "Method";
       if (methodNode.generics && Array.isArray(methodNode.generics) && methodNode.generics.length > 0) {
         methodLabelText += `<${methodNode.generics.join(", ")}>`;
@@ -25323,48 +25204,225 @@
       this.cityGroup.add(buildingGroup);
       return buildingGroup;
     }
-    addWindows(group, width, depth, yPosition, height) {
-      const windowSize = 0.6;
-      const windowSpacing = 1.8;
-      const numWindows = Math.floor(width / windowSpacing);
-      const numRows = Math.max(1, Math.floor(height / 1.5));
-      for (let row = 0; row < numRows; row++) {
-        const rowY = yPosition - height / 2 + (row + 1) * (height / (numRows + 1));
-        for (let i = 0; i < numWindows; i++) {
-          const x = (i - numWindows / 2) * windowSpacing + windowSpacing / 2;
-          const frontWindow = this.createWindow(windowSize, 8900331);
-          frontWindow.position.set(x, rowY, depth / 2 + 0.02);
-          group.add(frontWindow);
-          const backWindow = this.createWindow(windowSize, 8900331);
-          backWindow.position.set(x, rowY, -depth / 2 - 0.02);
-          group.add(backWindow);
+    /**
+     * Public/protected methods a class inherits but doesn't write itself, walking up the
+     * head-office chain. Constructors, private and abstract methods are not passed down.
+     * Returned furthest ancestor first, so the oldest departments sit at the bottom.
+     */
+    getInheritedMethods(classNode) {
+      const own = new Set(this.getMethodNames(classNode));
+      const chain = [];
+      let cur = this.getDirectParentClassNode(classNode);
+      while (cur && cur !== classNode && chain.length < 8 && cur.type !== "interface" && !chain.includes(cur)) {
+        chain.push(cur);
+        cur = this.getDirectParentClassNode(cur);
+      }
+      const seen = new Set(own), byAncestor = [];
+      chain.forEach((anc) => {
+        const got = [];
+        (anc.children || []).forEach((m) => {
+          if (m.type !== "method" || !m.name || m.isConstructor || m.isAbstract || m.access === "private") return;
+          if (seen.has(m.name)) return;
+          seen.add(m.name);
+          got.push({ method: m, from: anc.name });
+        });
+        byAncestor.push(got);
+      });
+      return byAncestor.reverse().flat().slice(0, 16);
+    }
+    addInheritedFloor(group, method, fromName, owner, width, depth, height, y, familyStyle) {
+      var _a, _b;
+      const color = ((_b = (_a = familyStyle == null ? void 0 : familyStyle.accentColor) == null ? void 0 : _a.getHex) == null ? void 0 : _b.call(_a)) ?? 6333946;
+      const holder = new Group();
+      holder.userData.isFloorGroup = true;
+      holder.userData.inheritedFloorGroup = true;
+      const geo = new BoxGeometry(width * 0.95, height, depth * 0.95);
+      const floor = new Mesh(geo, new MeshPhongMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.4,
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false
+      }));
+      floor.position.y = y + height / 2;
+      Object.assign(floor.userData, { node: method, inheritedFloor: true, ownerClassName: owner.name, parentClassName: fromName, floorHeight: height });
+      holder.add(floor);
+      const edges = new LineSegments(new EdgesGeometry(geo), new LineBasicMaterial({ color }));
+      edges.position.y = floor.position.y;
+      holder.add(edges);
+      const label = this.createLabel(`${method.name}  · from ${fromName}`, color);
+      label.position.set(0, y + height / 2 + 2.5, depth / 2 + 6);
+      label.scale.set(3.5, 0.9, 1);
+      holder.add(label);
+      group.add(holder);
+    }
+    /** Each licence (interface) gets its own colour so a holder's door plate matches its plaque. */
+    licenceColor(name) {
+      const palette = ["#22d3ee", "#2dd4bf", "#38bdf8", "#a3e635", "#f472b6", "#fbbf24", "#c084fc"];
+      let h = 0;
+      for (const ch of String(name)) h = h * 31 + ch.charCodeAt(0) >>> 0;
+      return palette[h % palette.length];
+    }
+    licenceTexture(name, color, required) {
+      const cv = document.createElement("canvas");
+      cv.width = 768;
+      cv.height = 512;
+      const c = cv.getContext("2d");
+      c.fillStyle = "#0b1220";
+      c.fillRect(0, 0, 768, 512);
+      c.strokeStyle = color;
+      c.lineWidth = 14;
+      c.strokeRect(14, 14, 740, 484);
+      c.textAlign = "center";
+      c.fillStyle = color;
+      c.font = "700 40px Arial";
+      c.fillText("LICENCE", 384, 92);
+      c.fillStyle = "#f8fafc";
+      c.font = "800 68px Arial";
+      let t = name;
+      while (c.measureText(t).width > 680 && t.length > 4) t = t.slice(0, -2) + "…";
+      c.fillText(t, 384, 180);
+      c.fillStyle = "#94a3b8";
+      c.font = "500 30px Arial";
+      c.fillText(required.length ? "Holders must run:" : "No required departments", 384, 250);
+      c.fillStyle = "#e2e8f0";
+      c.font = "600 34px Arial";
+      required.slice(0, 4).forEach((r, i) => {
+        let line = r + "()";
+        while (c.measureText(line).width > 660 && line.length > 4) line = line.slice(0, -2) + "…";
+        c.fillText(line, 384, 304 + i * 46);
+      });
+      if (required.length > 4) {
+        c.fillStyle = "#64748b";
+        c.font = "500 28px Arial";
+        c.fillText(`…and ${required.length - 4} more`, 384, 492 - 20);
+      }
+      const tex = new CanvasTexture(cv);
+      tex.colorSpace = SRGBColorSpace;
+      return tex;
+    }
+    buildLicencePlaque(group, node, width, depth) {
+      const color = this.licenceColor(node.name);
+      const required = (node.children || []).filter((m) => m.type === "method").map((m) => m.name);
+      const pedH = 1.2, pw = Math.max(width * 1.1, 4.5), ph = pw * 0.66;
+      const pedestal = new Mesh(
+        new BoxGeometry(pw * 0.7, pedH, depth * 0.55),
+        new MeshPhongMaterial({ color: 6583435, emissive: 1976635, emissiveIntensity: 0.3 })
+      );
+      pedestal.position.y = pedH / 2;
+      pedestal.castShadow = true;
+      pedestal.userData.node = node;
+      group.add(pedestal);
+      const tex = this.licenceTexture(node.name, color, required);
+      const face = new MeshBasicMaterial({ map: tex });
+      const edge = new MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.5 });
+      const plaque = new Mesh(new BoxGeometry(pw, ph, 0.2), [edge, edge, edge, edge, face, face]);
+      plaque.position.y = pedH + ph / 2 + 0.05;
+      plaque.castShadow = true;
+      plaque.userData.node = node;
+      plaque.userData.licencePlaque = true;
+      group.add(plaque);
+      group.userData._totalHeight = pedH + ph;
+      group.userData._width = pw;
+      const label = this.createLabel(`Licence: ${node.name}`, 16757575);
+      label.position.set(0, pedH + ph + 2.5, 0);
+      label.scale.set(8, 2, 1);
+      group.add(label);
+    }
+    addLicencePlates(group, node, width, depth, baseHeight) {
+      const list2 = node.implements || [];
+      const pw = Math.min(1.8, width * 0.9 / list2.length), ph = Math.min(baseHeight * 0.75, pw * 0.42);
+      list2.forEach((name, i) => {
+        const color = this.licenceColor(name);
+        const cv = document.createElement("canvas");
+        cv.width = 384;
+        cv.height = 160;
+        const c = cv.getContext("2d");
+        c.fillStyle = "#0b1220";
+        c.fillRect(0, 0, 384, 160);
+        c.strokeStyle = color;
+        c.lineWidth = 10;
+        c.strokeRect(5, 5, 374, 150);
+        c.textAlign = "center";
+        c.fillStyle = color;
+        c.font = "700 30px Arial";
+        c.fillText("LICENCE", 192, 52);
+        c.fillStyle = "#f8fafc";
+        c.font = "800 44px Arial";
+        let t = name;
+        while (c.measureText(t).width > 350 && t.length > 4) t = t.slice(0, -2) + "…";
+        c.fillText(t, 192, 112);
+        const tex = new CanvasTexture(cv);
+        tex.colorSpace = SRGBColorSpace;
+        const plate = new Mesh(new PlaneGeometry(pw * 0.92, ph), new MeshBasicMaterial({ map: tex }));
+        plate.position.set((i - (list2.length - 1) / 2) * pw, baseHeight / 2, depth / 2 + 0.04);
+        plate.userData.licencePlate = true;
+        plate.userData.licence = name;
+        plate.userData.holder = node.name;
+        plate.userData.node = node;
+        group.add(plate);
+      });
+    }
+    /** Construction scaffolding around a building: corner poles, a rail at every floor, cross-braces. */
+    addScaffolding(buildingGroup, width, depth) {
+      let top = 3;
+      buildingGroup.traverse((o) => {
+        var _a;
+        if ((_a = o.userData) == null ? void 0 : _a.isMainFloorMesh) top = Math.max(top, o.position.y + (o.userData.floorHeight || 0) / 2);
+      });
+      top += 0.6;
+      const mat = new MeshLambertMaterial({ color: 16436245, emissive: 7033600 });
+      const hx = width / 2 + 0.45, hz = depth / 2 + 0.45, t = 0.12;
+      const scaffold = new Group();
+      scaffold.userData.scaffolding = true;
+      const bar = (len, x, y, z, rx = 0, ry = 0, rz = 0) => {
+        const m = new Mesh(new BoxGeometry(t, len, t), mat);
+        m.position.set(x, y, z);
+        m.rotation.set(rx, ry, rz);
+        scaffold.add(m);
+      };
+      for (const x of [-hx, 0, hx]) for (const z of [-hz, hz]) bar(top, x, top / 2, z);
+      for (const z of [0]) for (const x of [-hx, hx]) bar(top, x, top / 2, z);
+      for (let y = 1.2; y < top; y += 2.4) {
+        bar(hx * 2, 0, y, hz, 0, 0, Math.PI / 2);
+        bar(hx * 2, 0, y, -hz, 0, 0, Math.PI / 2);
+        bar(hz * 2, hx, y, 0, Math.PI / 2);
+        bar(hz * 2, -hx, y, 0, Math.PI / 2);
+      }
+      const step = 2.4, diag = Math.hypot(hx, step), ang = Math.atan2(hx, step);
+      for (let y = 1.2; y + step <= top; y += step * 2) {
+        for (const z of [hz, -hz]) {
+          bar(diag, -hx / 2, y + step / 2, z, 0, 0, -ang);
+          bar(diag, hx / 2, y + step / 2, z, 0, 0, ang);
         }
       }
+      buildingGroup.add(scaffold);
     }
-    createWindow(size, color = 8900331) {
-      const windowGroup = new Group();
-      const glassGeometry = new PlaneGeometry(size * 0.9, size * 0.9);
-      const glassMaterial = new MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.9,
-        side: DoubleSide,
-        emissive: color,
-        emissiveIntensity: 0.7
-      });
-      const glass = new Mesh(glassGeometry, glassMaterial);
-      windowGroup.add(glass);
-      const frameGeometry = new PlaneGeometry(size, size);
-      const frameMaterial = new MeshBasicMaterial({
-        color: 3355443,
-        transparent: true,
-        opacity: 0.8,
-        side: DoubleSide
-      });
-      const frame = new Mesh(frameGeometry, frameMaterial);
-      frame.position.z = -0.01;
-      windowGroup.add(frame);
-      return windowGroup;
+    addWindows(group, width, depth, yPosition, height, access = "public") {
+      if (access === "private") return;
+      getWindowTile();
+      const glass = access === "protected" ? WINDOW_GLASS.protected : WINDOW_GLASS.public;
+      const rows = Math.max(1, Math.floor(height / 2.4));
+      const hx = width * 0.95 / 2 + 0.03, hz = depth * 0.95 / 2 + 0.03;
+      const faces = [
+        { span: width, x: 0, z: hz, ry: 0 },
+        { span: width, x: 0, z: -hz, ry: Math.PI },
+        { span: depth, x: hx, z: 0, ry: Math.PI / 2 },
+        { span: depth, x: -hx, z: 0, ry: -Math.PI / 2 }
+      ];
+      for (const f of faces) {
+        const usable = f.span * 0.95;
+        const cols = Math.max(1, Math.floor(usable / 1.5));
+        const geo = new PlaneGeometry(usable, height * 0.94);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cols, uv.getY(i) * rows);
+        const wall = new Mesh(geo, glass);
+        wall.position.set(f.x, yPosition, f.z);
+        wall.rotation.y = f.ry;
+        wall.userData.windowGlass = access;
+        group.add(wall);
+      }
     }
     createLabel(text, color) {
       const canvas = document.createElement("canvas");
@@ -27322,6 +27380,17 @@
         return null;
       };
       for (const classNode of ast.children) {
+        if (!classNode || classNode.type !== "class" && classNode.type !== "abstractClass") continue;
+        const parents = classNode.inherits || [];
+        const licences = parents.filter((n) => {
+          var _a;
+          return ((_a = findClass(n)) == null ? void 0 : _a.type) === "interface";
+        });
+        if (!licences.length) continue;
+        classNode.implements = [.../* @__PURE__ */ new Set([...classNode.implements || [], ...licences])];
+        classNode.inherits = parents.filter((n) => !licences.includes(n));
+      }
+      for (const classNode of ast.children) {
         if (!classNode || classNode.type !== "class" && classNode.type !== "abstractClass")
           continue;
         if (!classNode.children || !classNode.inherits || classNode.inherits.length === 0)
@@ -28427,7 +28496,9 @@
     }
     _buildComposer() {
       const w = this.container.clientWidth, h = this.container.clientHeight;
-      this.composer = new EffectComposer(this.renderer);
+      const pr = this.renderer.getPixelRatio();
+      const target = new WebGLRenderTarget(w * pr, h * pr, { type: HalfFloatType, samples: 4 });
+      this.composer = new EffectComposer(this.renderer, target);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new Vector2(w / 2, h / 2), 0.7, 0.45, 0.8);
       this.composer.addPass(this.bloom);
@@ -28503,31 +28574,9 @@
     });
     return obj;
   }
-  function makeWindowTextures(count) {
-    const out = [];
-    for (let n = 0; n < count; n++) {
-      const cv = document.createElement("canvas");
-      cv.width = 128;
-      cv.height = 32;
-      const ctx = cv.getContext("2d");
-      ctx.fillStyle = "#4d4d4d";
-      ctx.fillRect(0, 0, 128, 32);
-      const cols = 6, gap = 128 / cols;
-      for (let i = 0; i < cols; i++) {
-        const lit = Math.random() < 0.7;
-        ctx.fillStyle = lit ? Math.random() < 0.3 ? "#fff3cf" : "#ffffff" : "#1f1f1f";
-        ctx.fillRect(i * gap + gap * 0.22, 9, gap * 0.56, 15);
-      }
-      const tex = new CanvasTexture(cv);
-      tex.colorSpace = NoColorSpace;
-      out.push(tex);
-    }
-    return out;
-  }
   class CityEffects {
     constructor(scene2) {
       this.scene = scene2;
-      this.windowTextures = makeWindowTextures(5);
       this.fxGroup = markFx(new Group());
       scene2.add(this.fxGroup);
       this._buildHoverBeam();
@@ -28538,7 +28587,6 @@
       this.rising = [];
       this.riseStart = 0;
       this.riseEnd = 0;
-      this.floors = [];
       this.puffs = [];
       this.rings = [];
       this.pulses.forEach((p) => {
@@ -28566,11 +28614,6 @@
         var _a;
         const ud = o.userData;
         if (ud.isBuilding && ud.node) this.buildings.push(o);
-        if (ud.isMainFloorMesh && o.material && !Array.isArray(o.material)) {
-          o.userData._origEmissiveIntensity = o.material.emissiveIntensity;
-          o.userData._windowTex = this.windowTextures[Math.floor(Math.random() * this.windowTextures.length)];
-          this.floors.push(o);
-        }
         if (ud.instantiationPuff) {
           o.userData._seed = Math.random();
           this.puffs.push(o);
@@ -28638,32 +28681,30 @@
     /** Spotlight the building a mesh belongs to (or clear with null). */
     highlight(mesh) {
       var _a;
-      let b = mesh;
-      while (b && !((_a = b.userData) == null ? void 0 : _a.isBuilding)) b = b.parent;
-      if (b === this.hovered) return;
-      this.hovered = b || null;
+      let b2 = mesh;
+      while (b2 && !((_a = b2.userData) == null ? void 0 : _a.isBuilding)) b2 = b2.parent;
+      if (b2 === this.hovered) return;
+      this.hovered = b2 || null;
       if (!this.beam) return;
-      if (!b) {
+      if (!b2) {
         this.beam.visible = this.ring.visible = false;
         return;
       }
-      const p = b.getWorldPosition(new Vector3());
-      const r = Math.max(b.userData._width || 5, b.userData._depth || 5) * 0.8;
-      const h = (b.userData._totalHeight || 10) + 30;
+      const p = b2.getWorldPosition(new Vector3());
+      const r = Math.max(b2.userData._width || 5, b2.userData._depth || 5) * 0.8;
+      const h = (b2.userData._totalHeight || 10) + 30;
       this.beam.scale.set(r, h, r);
       this.beam.position.set(p.x, h / 2, p.z);
       this.ring.position.set(p.x, 0.12, p.z);
       this.ring.userData._r = r;
       this.beam.visible = this.ring.visible = true;
     }
+    /** At night public windows glow warm, frosted ones glow faintly, private floors stay dark. */
     setNight(night) {
       this.night = night;
-      this.floors.forEach((f) => {
-        const m = f.material;
-        m.emissiveMap = night ? f.userData._windowTex : null;
-        m.emissiveIntensity = night ? 1 : f.userData._origEmissiveIntensity;
-        m.needsUpdate = true;
-      });
+      WINDOW_GLASS.public.color.setHex(night ? 16767370 : 10475775);
+      WINDOW_GLASS.protected.color.setHex(night ? 12108504 : 15265526);
+      WINDOW_GLASS.protected.opacity = night ? 0.75 : 0.55;
     }
     update(now2) {
       if (this.rising.length) {
@@ -28724,9 +28765,9 @@
     /** Quick facts for the HUD. */
     stats() {
       let tallest = null, complex = null;
-      this.buildings.forEach((b) => {
-        if (!tallest || (b.userData._totalHeight || 0) > (tallest.userData._totalHeight || 0)) tallest = b;
-        if (!complex || (b.userData.node.complexity || 0) > (complex.userData.node.complexity || 0)) complex = b;
+      this.buildings.forEach((b2) => {
+        if (!tallest || (b2.userData._totalHeight || 0) > (tallest.userData._totalHeight || 0)) tallest = b2;
+        if (!complex || (b2.userData.node.complexity || 0) > (complex.userData.node.complexity || 0)) complex = b2;
       });
       return {
         buildings: this.buildings.length,
@@ -28735,6 +28776,280 @@
         mostComplexValue: (complex == null ? void 0 : complex.userData.node.complexity) || 0
       };
     }
+  }
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const b = (t) => `<b>${esc(t)}</b>`;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const list = (names2, max = 3) => {
+    const shown = names2.slice(0, max).map((n) => b(n + "()"));
+    const more = names2.length - shown.length;
+    return shown.join(", ") + (more > 0 ? ` and ${more} more` : "");
+  };
+  const names = (arr, max = 3) => {
+    const shown = arr.slice(0, max).map(b), more = arr.length - shown.length;
+    if (more > 0) return `${shown.join(", ")} and ${more} more`;
+    return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+  };
+  const an = (name) => (/^[aeiou]/i.test(String(name)) ? "an " : "a ") + b(name);
+  const isPython = (n) => /\.py$/i.test((n == null ? void 0 : n.fileName) || (n == null ? void 0 : n.filePath) || "");
+  const isMethod = (c) => c && (c.type === "method" || c.type === "function" || c.type === "constructor");
+  const methodsOf = (n) => ((n == null ? void 0 : n.children) || []).filter(isMethod);
+  function buildChapters(buildings, root) {
+    const byName = /* @__PURE__ */ new Map();
+    buildings.forEach((g) => {
+      if (!byName.has(g.userData.node.name)) byName.set(g.userData.node.name, g);
+    });
+    const nodeOf = (g) => g.userData.node;
+    const isCompany = (name) => byName.has(name) && nodeOf(byName.get(name)).type !== "interface";
+    const holdsLicence = (n, licence) => (n.implements || []).includes(licence) || (n.inherits || []).includes(licence);
+    const floorOf = (g, method) => {
+      let hit = null;
+      g.traverse((o) => {
+        var _a, _b;
+        if (!hit && ((_a = o.userData) == null ? void 0 : _a.isMainFloorMesh) && (o.userData.node === method || ((_b = o.userData.node) == null ? void 0 : _b.name) === method.name)) hit = o;
+      });
+      return hit;
+    };
+    const findInCity = (pred) => {
+      let hit = null;
+      root == null ? void 0 : root.traverse((o) => {
+        if (!hit && o.isMesh && pred(o.userData || {}, o)) hit = o;
+      });
+      return hit;
+    };
+    const chapters = [];
+    const add = (title, html, target) => chapters.push({ title, html, target });
+    const newExpr = (n, name) => isPython(n) ? `${esc(name)}()` : `new ${esc(name)}()`;
+    const parentOf = (n) => (n.inherits || []).find(isCompany) || null;
+    const ancestorsOf = (n) => {
+      const out = [];
+      for (let p = parentOf(n); p && !out.includes(p); p = parentOf(nodeOf(byName.get(p)))) out.push(p);
+      return out;
+    };
+    const branchesOf = (name) => buildings.filter((g) => parentOf(nodeOf(g)) === name).map((g) => nodeOf(g).name);
+    const findMethod = (n, name) => methodsOf(n).find((m) => m.name === name && !m.isConstructor);
+    const owns = /* @__PURE__ */ new Map(), makes = /* @__PURE__ */ new Map(), chimneys = /* @__PURE__ */ new Map();
+    root == null ? void 0 : root.traverse((o) => {
+      var _a;
+      const ud = o.userData || {};
+      if (ud.compositionAnnex && ud.sourceClass && ud.targetClass) {
+        if (!owns.has(ud.sourceClass)) owns.set(ud.sourceClass, /* @__PURE__ */ new Set());
+        owns.get(ud.sourceClass).add(ud.targetClass);
+      }
+      if (ud.instantiationChimney && ((_a = o.geometry) == null ? void 0 : _a.type) === "CylinderGeometry" && ud.sourceClass && ud.targetClass) {
+        if (!makes.has(ud.sourceClass)) makes.set(ud.sourceClass, /* @__PURE__ */ new Set());
+        makes.get(ud.sourceClass).add(ud.targetClass);
+        if (!chimneys.has(ud.sourceClass)) chimneys.set(ud.sourceClass, o);
+      }
+    });
+    add(
+      "Welcome to Code City",
+      `Your code has been turned into a city. <b>Every building is a company</b> — one of your classes.
+     Each <b>floor is a department</b> — one of its methods. Over the next few stops you'll meet the companies,
+     see how they're run, and how they work together.`,
+      null
+    );
+    const classes = buildings.filter((g) => nodeOf(g).type === "class");
+    const pool = classes.length ? classes : buildings;
+    const ownDepts = (g) => methodsOf(nodeOf(g)).filter((m) => !m.isConstructor).length;
+    const busiest = [...pool].sort((a, b2) => ownDepts(b2) - ownDepts(a) || (b2.userData._totalHeight || 0) - (a.userData._totalHeight || 0))[0];
+    if (busiest) {
+      const n = nodeOf(busiest);
+      const ms = methodsOf(n).filter((m) => !m.isConstructor).map((m) => m.name);
+      const props = (n.members || []).length;
+      add(
+        `Meet ${n.name}`,
+        `This is ${b(n.name)}, one of the busiest companies in town. It runs <b>${plural(ms.length, "department", "departments")}</b> of its own,
+       stacked as floors${ms.length ? ` — like ${list(ms)}` : ""}. Calling a method is like walking into that department and asking it to do its job.
+       ${props ? `The small cubes around its base are its <b>equipment and records</b> — its ${plural(props, "property", "properties")}.` : ""}
+       <div class="story-tip">Taller building = more departments. Wider building = more equipment.</div>`,
+        busiest
+      );
+    }
+    for (const g of pool) {
+      const ctor = methodsOf(nodeOf(g)).find((m) => m.isConstructor || m.type === "constructor");
+      if (!ctor) continue;
+      const n = nodeOf(g);
+      const params = (ctor.parameters || []).filter((p) => p !== "self" && p !== "this");
+      add(
+        "Opening day",
+        `Whenever your program creates a new ${b(n.name)} (<code>${newExpr(n, n.name)}</code>), a <b>setup crew</b> arrives first:
+       the floor with the <b style="color:#ff4dff">magenta cube</b>, ${b(ctor.name + "()")}.
+       It gets the company ready — ${params.length ? `using what it's handed (${params.map(esc).join(", ")}) to set the starting values.` : "setting its starting values."}
+       Only then does the company open for business.`,
+        floorOf(g, ctor) || g
+      );
+      break;
+    }
+    for (const g of pool) {
+      const ms = methodsOf(nodeOf(g)).filter((m) => !m.isConstructor);
+      const priv = ms.find((m) => m.access === "private");
+      const prot = ms.find((m) => m.access === "protected");
+      const locked = priv || prot;
+      if (!locked) continue;
+      const n = nodeOf(g);
+      const pub = ms.filter((m) => (m.access || "public") === "public").map((m) => m.name);
+      add(
+        "Who's allowed in?",
+        `Not every department lets visitors in. At ${b(n.name)}, the floor ${b(locked.name + "()")} is
+       ${priv ? `<b style="color:#ef4444">staff only</b> — see how it has <b>no windows</b>? It's a closed back office: only code inside ${b(n.name)} can use it.` : `<b style="color:#f59e0b">family only</b> — its windows are <b>frosted</b>: outsiders can't see in, but ${b(n.name)} and its branches can use it.`}
+       ${pub.length ? `Floors like ${list(pub, 2)} have <b>big clear windows</b>: they're <b style="color:#22c55e">open to the public</b>.` : ""}
+       Keeping the back office private is called <b>encapsulation</b> — the company can rearrange it without upsetting any customer.`,
+        floorOf(g, locked) || g
+      );
+      break;
+    }
+    const branches = buildings.filter((g) => nodeOf(g).type !== "interface" && parentOf(nodeOf(g)));
+    const child = branches.find((g) => ancestorsOf(nodeOf(g)).length === 1) || branches[0];
+    if (child) {
+      const n = nodeOf(child);
+      const parentName = parentOf(n);
+      const parent = byName.get(parentName);
+      const own = new Set(methodsOf(n).map((m) => m.name));
+      const inherited = methodsOf(nodeOf(parent)).filter((m) => !m.isConstructor && !m.isAbstract && m.access !== "private" && !own.has(m.name)).map((m) => m.name);
+      const siblings = branchesOf(parentName).filter((x) => x !== n.name);
+      add(
+        "A family business",
+        `${b(parentName)} is a <b>head office</b>, and ${b(n.name)} is one of its <b>branches</b>${siblings.length ? ` (so ${siblings.length === 1 ? "is" : "are"} ${names(siblings)})` : ""}.
+       You can tell because they stand on the <b>same platform</b> and wear the <b>same roof style</b>.
+       A branch gets head office's departments for free${inherited.length ? ` — ${b(n.name)} never wrote ${list(inherited)}, it inherited ${inherited.length === 1 ? "it" : "them"}. See the <b>see-through ghost floors</b> at the bottom of ${b(n.name)}? Those are the copies` : ""}.
+       This is <b>inheritance</b>: ${b(n.name)} <i>is</i> ${an(parentName)}.`,
+        child
+      );
+    }
+    const abs = buildings.find((g) => nodeOf(g).type === "abstractClass");
+    if (abs) {
+      const n = nodeOf(abs);
+      const empty = methodsOf(n).filter((m) => m.isAbstract).map((m) => m.name);
+      const builders = branchesOf(n.name).filter((x) => empty.length && findMethod(nodeOf(byName.get(x)), empty[0]));
+      const surprise = child && parentOf(nodeOf(child)) === n.name;
+      add(
+        "A franchise template",
+        `${surprise ? `Look closer at head office: ${b(n.name)} is in <b style="color:#facc15">scaffolding</b>.` : `See the building in <b style="color:#facc15">scaffolding</b>? That's ${b(n.name)}.`}
+       It's a <b>franchise template</b> (an abstract class): it's never finished and <b>never opens its own doors</b> — you can't create ${an(n.name)} directly, only one of its branches.
+       ${empty.length ? `Floors like ${list(empty)} are <b>empty and see-through</b>: the space is reserved, but every branch must build the real department${builders.length ? ` — and ${names(builders)} ${builders.length === 1 ? "has" : "have"}. Their versions wear a <b style="color:#00e5c8">teal frame</b>: built by the branch itself` : ""}.` : ""}
+       ${methodsOf(n).some((m) => !m.isAbstract && !m.isConstructor) ? `Its solid floors are finished departments, ready for the branches to inherit.` : ""}`,
+        abs
+      );
+    }
+    const grand = branches.find((g) => ancestorsOf(nodeOf(g)).length >= 2);
+    if (grand) {
+      const n = nodeOf(grand);
+      const chain = ancestorsOf(n);
+      add(
+        "A branch of a branch",
+        `${b(n.name)} is a branch of ${b(chain[0])} — which is itself a branch of ${chain.slice(1).map(b).join(", which is a branch of ")}.
+       So ${b(n.name)} inherits from the <b>whole family line</b>: its ghost floors are labelled with where each one came from.
+       ${b(n.name)} <i>is</i> ${an(chain[0])}, and it also <i>is</i> ${an(chain[chain.length - 1])}.`,
+        grand
+      );
+    }
+    let reno = null;
+    for (const g of branches) {
+      const n = nodeOf(g);
+      for (const m of methodsOf(n)) {
+        if (m.isConstructor) continue;
+        const from = ancestorsOf(n).find((a) => {
+          const pm = findMethod(nodeOf(byName.get(a)), m.name);
+          return pm && !pm.isAbstract;
+        });
+        if (from) {
+          reno = { g, n, m, from };
+          break;
+        }
+      }
+      if (reno) break;
+    }
+    if (reno) {
+      const { g, n, m, from } = reno;
+      const top = ancestorsOf(n).slice(-1)[0];
+      const family = buildings.map(nodeOf).filter((x) => x.type !== "interface" && (x.name === top || ancestorsOf(x).includes(top)) && x.type !== "abstractClass" && findMethod(x, m.name) && !findMethod(x, m.name).isAbstract).map((x) => x.name);
+      add(
+        "A renovated department",
+        `${b(from)}'s ${b(m.name + "()")} department already worked — but ${b(n.name)} inherited it and <b>rebuilt the inside</b> to work its own way.
+       See its <b style="color:#00e5c8">teal frame</b>? That marks a department the branch built itself.
+       ${family.length > 1 ? `Now ask any ${b(top)} to ${b(m.name + "()")}: ${names(family, 4)} each answer in their own way, and the caller doesn't need to know which one it's talking to.` : `Ask it to ${b(m.name + "()")} and you get the new version, not head office's.`}
+       That's <b>polymorphism</b> — one name on the door, different work inside.`,
+        floorOf(g, m) || g
+      );
+    }
+    const intf = buildings.find((g) => nodeOf(g).type === "interface");
+    if (intf) {
+      const n = nodeOf(intf);
+      const direct = buildings.filter((g) => g !== intf && holdsLicence(nodeOf(g), n.name)).map((g) => nodeOf(g).name);
+      const viaFamily = buildings.map(nodeOf).filter((x) => !direct.includes(x.name) && x !== n && ancestorsOf(x).some((a) => direct.includes(a))).map((x) => x.name);
+      const req = methodsOf(n).map((m) => m.name);
+      add(
+        "A licence",
+        `This plaque isn't a building — nobody works here. ${b(n.name)} is a <b>licence</b> (an interface):
+       it lists the departments a company must run to hold it${req.length ? `: ${list(req)}` : ""}.
+       ${direct.length ? `${names(direct)} ${direct.length === 1 ? "holds" : "hold"} this licence — look for the <b>matching plaque by ${direct.length === 1 ? "its" : "their"} front door</b>. ${direct.length === 1 ? "It promises" : "They promise"} to run those departments, each in its own way.` : "Any company holding it promises to run those departments, each in its own way."}
+       ${viaFamily.length ? `${names(viaFamily)} ${viaFamily.length === 1 ? "holds" : "hold"} it too, through the family.` : ""}
+       A company can hold <b>many licences</b> at once.`,
+        intf
+      );
+    }
+    const annex = findInCity((ud) => ud.compositionAnnex && ud.sourceClass);
+    if (annex) {
+      const src = annex.userData.sourceClass, tgt = annex.userData.targetClass;
+      add(
+        "Owning a unit",
+        `See the smaller building joined to ${b(src)} by a walkway? That's an <b>annex</b>: ${b(src)} <b>owns</b> ${an(tgt)} and keeps it as part of itself.
+       This is <b>composition</b> — ${b(src)} <i>has</i> ${an(tgt)}. It is not a branch of ${b(tgt)}; it simply owns one,
+       the way a car company owns an engine workshop.`,
+        annex
+      );
+    }
+    const factory = [...makes.keys()].sort((x, y) => makes.get(y).size - makes.get(x).size)[0];
+    if (factory) {
+      const products = [...makes.get(factory)];
+      const fn = byName.has(factory) ? nodeOf(byName.get(factory)) : null;
+      add(
+        "The factory",
+        `The <b style="color:#ff6a00">chimney${products.length > 1 ? "s" : ""}</b> on ${b(factory)}'s roof mean${products.length > 1 ? "" : "s"} it's also a <b>factory</b>: it builds brand-new
+       ${products.slice(0, 4).map((t) => `${b(t)} (<code>${newExpr(fn, t)}</code>)`).join(", ").replace(/, (?!.*, )/, " and ")} objects.
+       The rising smoke is those new objects heading out into the program — one chimney for each kind it makes.`,
+        chimneys.get(factory)
+      );
+    }
+    const roleOf = (n) => {
+      const r = [];
+      if (n.type === "interface") r.push("a licence");
+      else if (n.type === "abstractClass") r.push("a franchise template");
+      const p = parentOf(n);
+      if (p) r.push(`a branch of ${b(p)}`);
+      const kids = branchesOf(n.name);
+      if (kids.length) r.push(`head office of ${names(kids)}`);
+      const lic = (n.implements || []).filter((x) => byName.has(x));
+      if (lic.length) r.push(`holds ${lic.map(b).join(", ")}`);
+      const owned = [...owns.get(n.name) || []];
+      if (owned.length) r.push(`owns ${owned.map((x) => an(x)).join(", ")}`);
+      const made = [...makes.get(n.name) || []].filter((x) => !owned.includes(x));
+      if (made.length) r.push(`makes ${names(made, 4)}`);
+      const owner = [...owns.keys()].filter((k) => owns.get(k).has(n.name));
+      if (owner.length) r.push(`owned by ${names(owner)}`);
+      if (!r.length) r.push("an independent company");
+      return r.join(" · ");
+    };
+    const roll = buildings.map(nodeOf);
+    if (roll.length > 1) {
+      const shown = roll.slice(0, 12);
+      add(
+        "Who's who",
+        `Here's every company in your city and its part in the story:
+       <ul class="story-roll">${shown.map((n) => `<li>${b(n.name)} — ${roleOf(n)}</li>`).join("")}</ul>
+       ${roll.length > shown.length ? `…and ${roll.length - shown.length} more.` : ""}`,
+        null
+      );
+    }
+    add(
+      "Your turn",
+      `That's the city! Every shape you see belongs to this one story.
+     <b>Hover</b> anything to hear its part, <b>click</b> for the full lesson, <b>double-click</b> a company to see all of it,
+     and <b>Ctrl/Cmd+click</b> to jump to its code. You can replay this tour any time with <b>▶ Story tour</b>.`,
+      null
+    );
+    return chapters;
   }
   const container = document.getElementById("canvas-container");
   const scene = new Scene();
@@ -28830,10 +29145,12 @@
     while (cur.parent && !((_a = cur.userData) == null ? void 0 : _a.isBuilding)) cur = cur.parent;
     const result = [];
     cur.traverse((o) => {
+      var _a2, _b;
       if (!o.isMesh) return;
       const ud = o.userData || {};
       if (ud.isOutlineMesh || ud.isGlowOverlay) return;
       if (ud.inheritanceFamilyRoof || ud.inheritanceFamilyStripe) return;
+      if (((_b = (_a2 = o.parent) == null ? void 0 : _a2.userData) == null ? void 0 : _b.scaffolding) || ud.windowGlass || ud.windowFrame) return;
       const mat = o.material;
       if (mat && !Array.isArray(mat) && mat.side === BackSide) return;
       result.push(o);
@@ -28905,8 +29222,8 @@
   const updateStats = (metrics, fc) => {
     if (!metrics) return;
     const fx = effects.stats();
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    statsEl.innerHTML = `<span>📁 Files: <b>${fc}</b></span><span>🏛 Classes: <b>${metrics.classCount}</b></span><span>⚙ Methods: <b>${metrics.methodCount}</b></span><span>🔥 Max Cx: <b>${metrics.maxComplexity}</b></span>` + (fx.tallest ? `<span class="stat-extra">🏙 Tallest: <b>${esc(fx.tallest)}</b></span>` : "") + (fx.mostComplex && fx.mostComplex !== fx.tallest ? `<span class="stat-extra">🌶 Most complex: <b>${esc(fx.mostComplex)}</b></span>` : "");
+    const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    statsEl.innerHTML = `<span>📁 Files: <b>${fc}</b></span><span>🏛 Classes: <b>${metrics.classCount}</b></span><span>⚙ Methods: <b>${metrics.methodCount}</b></span><span>🔥 Max Cx: <b>${metrics.maxComplexity}</b></span>` + (fx.tallest ? `<span class="stat-extra">🏙 Tallest: <b>${esc2(fx.tallest)}</b></span>` : "") + (fx.mostComplex && fx.mostComplex !== fx.tallest ? `<span class="stat-extra">🌶 Most complex: <b>${esc2(fx.mostComplex)}</b></span>` : "");
     statsEl.classList.remove("hidden");
   };
   function showTooltip(x, y, node, ownerName, indicatorType, extra) {
@@ -28931,18 +29248,18 @@
       const src = extra.ownerName || ownerName || "?";
       const tgt = extra.compositionTarget || "?";
       return `
-      <div class="tt-header">◆ <b>Composition Annex</b> <span class="type-badge" style="background:#38bdf822;color:#38bdf8;border-color:#38bdf844">HAS-A</span></div>
-      <div class="tt-owner"><b>${src}</b> CONTAINS a <b>${tgt}</b></div>
-      <div class="tt-body">This annex building physically attached to <b>${src}</b> represents a stored <b>${tgt}</b> object — part of the building, not a subtype.</div>
+      <div class="tt-header">◆ <b>Owned unit</b> <span class="type-badge" style="background:#38bdf822;color:#38bdf8;border-color:#38bdf844">HAS-A</span></div>
+      <div class="tt-owner"><b>${src}</b> owns a <b>${tgt}</b></div>
+      <div class="tt-body">This annex is part of <b>${src}</b> — it keeps a <b>${tgt}</b> as one of its properties (composition). It's not a branch of ${tgt}.</div>
       <div class="tt-hint">Click for full explanation</div>`.trim();
     }
     if (extra == null ? void 0 : extra.isInstantiationChimney) {
       const src = extra.sourceClass || "?";
       const tgt = extra.targetClass || "?";
       return `
-      <div class="tt-header">🏭 <b>Factory Chimney</b> <span class="type-badge" style="background:#ff660022;color:#ff6600;border-color:#ff660044">new ${tgt}</span></div>
-      <div class="tt-owner"><b>${src}</b> manufactures <b>${tgt}</b> objects</div>
-      <div class="tt-body">This chimney shows <b>${src}</b> calls <code>new ${tgt}()</code> somewhere inside it — it creates objects of that type. The glowing ring = active factory. Smoke = objects being produced.</div>
+      <div class="tt-header">🏭 <b>Factory chimney</b> <span class="type-badge" style="background:#ff660022;color:#ff6600;border-color:#ff660044">new ${tgt}</span></div>
+      <div class="tt-owner"><b>${src}</b> makes new <b>${tgt}</b> objects</div>
+      <div class="tt-body">Somewhere inside, <b>${src}</b> calls <code>new ${tgt}()</code>. The smoke is the new objects heading out into the program.</div>
       <div class="tt-hint">Click for full explanation</div>`.trim();
     }
     if (extra == null ? void 0 : extra.isInheritancePlinth) {
@@ -28951,9 +29268,9 @@
       const parent = extra.parentClass;
       const rel = child && parent ? `${child} extends ${parent}` : `${root} family`;
       return `
-      <div class="tt-header">🔗 <b>Inheritance Platform</b> <span class="type-badge" style="background:#a78bfa22;color:#a78bfa;border-color:#a78bfa44">IS-A</span></div>
-      <div class="tt-owner">${rel}</div>
-      <div class="tt-body">All buildings on this shared platform belong to the <b>${root}</b> family. The ridge path shows the direct parent→child link.</div>
+      <div class="tt-header">🔗 <b>Family business</b> <span class="type-badge" style="background:#a78bfa22;color:#a78bfa;border-color:#a78bfa44">IS-A</span></div>
+      <div class="tt-owner">${child && parent ? `<b>${parent}</b> (head office) → <b>${child}</b> (branch)` : rel}</div>
+      <div class="tt-body">Everything on this platform is part of the <b>${root}</b> family: head office and its branches. The ridge path runs from head office to branch.</div>
       <div class="tt-hint">Click for full explanation</div>`.trim();
     }
     if (!node) return "";
@@ -28976,7 +29293,7 @@
       <div class="tt-header">⚙ <b>${iname}</b></div>
       ${ownerName ? `<div class="tt-owner">↳ in <b>${ownerName}</b></div>` : ""}
       ${node.lineStart ? `<div class="tt-line">L${node.lineStart}–${node.lineEnd || node.lineStart}</div>` : ""}
-      ${lesson2 ? `<div class="tt-body">${lesson2.what.substring(0, 110)}…</div>` : ""}
+      ${lesson2 ? `<div class="tt-body">${lesson2.analogy}</div>` : ""}
       <div class="tt-hint">Click for full lesson · Ctrl+Click to open file</div>`.trim();
     }
     const concepts = detectOOPConcepts(node);
@@ -28991,7 +29308,7 @@
     const mcount = (node.children || []).filter((d) => d.type === "method" || d.type === "function").length;
     const methods = mcount > 0 ? `<div class="tt-methods">⚙ ${mcount} method${mcount !== 1 ? "s" : ""}</div>` : "";
     const lesson = getLesson(node, null);
-    const snippet = lesson ? `<div class="tt-body">${lesson.what.substring(0, 100)}…</div>` : "";
+    const snippet = lesson ? `<div class="tt-body tt-story">${lesson.analogy.split(new RegExp("(?<=\\.) "))[0]}</div>` : "";
     return `
     ${typeStrip(node)}
     <div class="tt-header"><b>${node.name || "?"}</b></div>
@@ -29019,95 +29336,116 @@
   }
   const EDU = {
     class: {
+      role: "Company · class",
       icon: "🏛",
       color: "#3b82f6",
       what: "A CLASS is a blueprint for creating objects. It defines what properties (data) and methods (behaviours) objects of this type will have.",
-      city: "In the city, this is a BUILDING. Its HEIGHT shows how many methods it has. Its WIDTH reflects how many properties it stores.",
-      analogy: "Like a cookie cutter — the class is the cutter, and every object you create is a cookie made from it."
+      city: "The whole BUILDING (blue base). Each floor is one method; the small cubes around the base are its properties. Taller = more methods, wider = more properties.",
+      analogy: "Every building is a COMPANY. Its floors are its departments, each doing one job, and the cubes around the base are its equipment and records."
     },
     abstractClass: {
+      role: "Franchise template · abstract class",
       icon: "🔷",
       color: "#8b5cf6",
       what: "An ABSTRACT CLASS cannot be used directly — it must be extended by a subclass. It defines some behaviour and leaves the rest for subclasses to implement.",
-      city: "This PURPLE TOWER is under construction — its frame is visible but you cannot move in yet. Subclasses must complete the interior.",
-      analogy: "A house blueprint with some rooms left blank. Someone must fill them in before the house can be lived in."
+      city: "A building with a PURPLE base standing in yellow SCAFFOLDING — it's never finished, never opens. Its see-through floors are the departments each branch must build.",
+      analogy: "A FRANCHISE TEMPLATE. Head office writes the rulebook but never opens its own doors — only its branches (subclasses) open for business. That's why you can't create one directly."
     },
     interface: {
+      role: "Licence · interface",
       icon: "📋",
       color: "#06b6d4",
       what: "An INTERFACE defines a contract. Any class that implements it MUST provide all the listed methods — but decides how to implement them.",
-      city: "A CYAN ZONING LAW BOARD. It does not build anything itself — it states the rules every building in this zone must follow.",
-      analogy: "A job description — it lists required skills but does not tell you how to do the job."
+      city: "A LICENCE PLAQUE on a stone pedestal (not a building — nobody works there), listing the methods every holder must have. Each class that implements it wears the same plaque by its front door.",
+      analogy: "A LICENCE. It lists the departments a company must have to hold it — but says nothing about how each company runs them."
     },
     method: {
+      role: "Department · method",
       icon: "⚙",
       color: "#10b981",
       what: "A METHOD is a behaviour of a class — a named block of code that objects of this class can execute.",
-      city: "Each method is one FLOOR of the building. Taller floors mean more complex methods. More floors means more behaviours.",
-      analogy: "If a class is a restaurant, methods are its actions: takeOrder(), cookFood(), serveGuest()."
+      city: "One FLOOR of the building. Its windows show who may come in: big clear windows = public, frosted glass = protected, no windows = private. Taller floor = more complex code.",
+      analogy: "A DEPARTMENT of the company. Calling the method is like walking into that department and asking it to do its job."
     },
     constructor: {
+      role: "Setup crew · constructor",
       icon: "🔧",
       color: "#fb923c",
       what: "A CONSTRUCTOR is a special method that runs automatically when an object is created. It sets up the object's initial state.",
-      city: "The MAGENTA CUBE marks the constructor floor — the setup crew that activates the moment the building opens its doors.",
-      analogy: "The opening ceremony of a new shop — runs once, sets everything up, then normal operations begin."
+      city: "The floor with the MAGENTA CUBE.",
+      analogy: "The OPENING-DAY SETUP CREW. Every time a new object is created, this crew runs first and sets the starting values — then the company opens for business."
     },
     override: {
+      role: "Renovated department · override",
       icon: "🔀",
-      color: "#34d399",
+      color: "#00e5c8",
       what: "OVERRIDING happens when a child class replaces a method inherited from its parent with its own version. This is POLYMORPHISM — same method name, different behaviour.",
-      city: "The BLUE CONE marks an overridden floor. This floor was redesigned from the parent building's original blueprint.",
-      analogy: "A parent recipe says bake at 180C. A VeganBakery subclass overrides the recipe using plant-based ingredients — same method name, different result."
+      city: "A floor with a bright TEAL FRAME — freshly rebuilt.",
+      analogy: "A RENOVATED DEPARTMENT. The branch inherited this department from head office, then rebuilt the inside to work its own way — same name on the door, different work inside."
+    },
+    inherited: {
+      role: "From head office · inherited",
+      icon: "⬇",
+      color: "#00aaff",
+      what: "An INHERITED method is one this class gets from its parent class without writing it again.",
+      city: 'A SEE-THROUGH GHOST FLOOR in the family colour, at the bottom of the branch (labelled "from …").',
+      analogy: "A department that came FREE FROM HEAD OFFICE. The branch didn't build it — it's a see-through copy of head office's department, ready to use because the branch is part of the family business."
     },
     virtual: {
+      role: "May be renovated · virtual",
       icon: "◈",
       color: "#f59e0b",
       what: "A VIRTUAL method has a default implementation in the parent class but explicitly allows subclasses to replace it.",
-      city: "The ORANGE DIAMOND marks a virtual floor — designed to be freely renovated by future building owners.",
-      analogy: "A template clause in a contract: use our standard version, or write your own here."
+      city: "The ORANGE DIAMOND on a floor.",
+      analogy: 'A department with a sign saying "BRANCHES MAY RENOVATE". Head office provides a working default, but any branch is allowed to rebuild it.'
     },
     abstract_method: {
+      role: "Scaffolding · abstract method",
       icon: "◇",
       color: "#818cf8",
       what: "An ABSTRACT METHOD has no body at all — just a declaration. Any concrete subclass MUST implement it.",
-      city: "The YELLOW FRAME marks an abstract floor — scaffolding only. Subclasses must build the real floor.",
-      analogy: "A blank required field on a form. You MUST fill it in — there is no default value."
+      city: "An EMPTY, SEE-THROUGH floor outlined in yellow — nothing has been built inside yet.",
+      analogy: "An EMPTY DEPARTMENT WITH SCAFFOLDING. Head office reserved the space and put the name on the door, but every branch must build the real thing."
     },
     encapsulation_public: {
+      role: "Open to the public · public",
       icon: "🌐",
       color: "#10b981",
       what: "PUBLIC means any code anywhere can call this method. It is part of the class public interface.",
-      city: "The GREEN SPHERE means this floor is open to all visitors. Walk right in.",
-      analogy: "The front door of a shop — open to everyone."
+      city: "BIG CLEAR WINDOWS on every side of the floor.",
+      analogy: "OPEN TO THE PUBLIC — any visitor (any code) can walk in and use this department."
     },
     encapsulation_private: {
+      role: "Staff only · private",
       icon: "🔒",
       color: "#f87171",
       what: "PRIVATE means only code inside the same class can use this method. It is completely hidden from outside — this is ENCAPSULATION.",
-      city: "The RED OCTAHEDRON means this floor is staff-only. Visitors cannot enter.",
-      analogy: "The back office — customers see the counter, only staff enter the stockroom."
+      city: "NO WINDOWS — a closed, solid floor.",
+      analogy: "STAFF ONLY — the back office. Only people who work in this company (code inside this class) can go in, so it can be rearranged without upsetting any customer."
     },
     encapsulation_protected: {
+      role: "Family only · protected",
       icon: "🛡",
       color: "#fb923c",
       what: "PROTECTED means the method is hidden from outsiders, but accessible to subclasses. It shares internals with children while hiding them from unrelated code.",
-      city: "The ORANGE PYRAMID means family members (subclasses) may use this floor, but strangers cannot.",
-      analogy: "A family home — relatives are welcome in the living room, strangers are not."
+      city: "FROSTED GLASS windows — light gets through, but you can't see in.",
+      analogy: "FAMILY BUSINESS ONLY — this company and its branches (subclasses) may go in; outsiders may not."
     },
     composition: {
+      role: "Owned unit · composition",
       icon: "◆",
-      color: "#f472b6",
+      color: "#38bdf8",
       what: "COMPOSITION means this class CONTAINS objects of another class as properties. It models a HAS-A relationship.",
-      city: "The PINK SIDE MODULE attached to the building shows composition. This building contains a smaller structure as part of itself.",
-      analogy: "A Car HAS-A Engine. The engine is part of the car, not a type of car."
+      city: "A smaller ANNEX building joined to the main building by a WALKWAY, with a blue diamond on top.",
+      analogy: "The company OWNS A UNIT of another kind and keeps it as part of itself — like a car company owning an engine workshop. It's not a branch of that unit; it simply has one."
     },
     static: {
+      role: "Noticeboard · static",
       icon: "⊞",
       color: "#94a3b8",
       what: "A STATIC member belongs to the CLASS itself, not to individual objects. All instances share the same static member.",
-      city: "A static floor is the SHARED ROOF — all residents use it together. It belongs to the building, not any single flat.",
-      analogy: "A shared laundry room in an apartment block — it belongs to the building, not any one tenant."
+      city: "A PURPLE CUBE around the building's base.",
+      analogy: "The COMPANY NOTICEBOARD — it belongs to the company itself, not to any one object, so everyone reads the same board."
     }
   };
   function getLesson(node, indicatorType) {
@@ -29125,7 +29463,8 @@
         "polymorphism-override": "override",
         "polymorphism-virtual": "virtual",
         "polymorphism-abstract": "abstract_method",
-        "composition-module": "composition"
+        "composition-module": "composition",
+        inherited: "inherited"
       };
       key = m[indicatorType] || (indicatorType === "encapsulation" ? "encapsulation_" + ((node == null ? void 0 : node.access) || "public") : null);
     } else if (t === "class") key = "class";
@@ -29140,6 +29479,14 @@
     }
     return key ? EDU[key] : null;
   }
+  function classOwningMethod(method) {
+    var _a;
+    for (const m of clickMeshes) {
+      const n = (_a = m.userData) == null ? void 0 : _a.node;
+      if (n && (n.type === "class" || n.type === "abstractClass") && (n.children || []).includes(method)) return n.name;
+    }
+    return null;
+  }
   function findClassNode(name) {
     var _a;
     for (const m of clickMeshes) {
@@ -29150,18 +29497,18 @@
   }
   function buildInheritedMethodsHTML(parentNode, childNode) {
     if (!parentNode) return "";
-    const parentMethods = (parentNode.children || []).filter((c) => c.type === "method" || c.type === "function" || c.type === "constructor");
+    const parentMethods = (parentNode.children || []).filter((c) => (c.type === "method" || c.type === "function") && !c.isConstructor && c.access !== "private");
     if (!parentMethods.length) return "";
     const childOverrides = new Set(((childNode == null ? void 0 : childNode.children) || []).filter((c) => c.overrides || (c.modifiers || []).includes("override")).map((c) => c.name));
     const rows = parentMethods.map((m) => {
       const isOverridden = childOverrides.has(m.name);
       const icon = methodIcon(m);
-      const accessIcon2 = m.access === "private" ? "🔒" : m.access === "protected" ? "🛡" : "🌐";
+      const accessIcon = m.access === "private" ? "🔒" : m.access === "protected" ? "🛡" : "🌐";
       const status = isOverridden ? `<span style="color:#00e5c8;font-size:11px">↑ overridden by ${(childNode == null ? void 0 : childNode.name) || "child"}</span>` : `<span style="color:#6b7280;font-size:11px">✓ inherited</span>`;
       return `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #1e293b">
       <span style="font-size:13px">${icon}</span>
       <span style="flex:1;color:#e2e8f0;font-size:13px">${m.name}</span>
-      <span style="font-size:11px">${accessIcon2}</span>
+      <span style="font-size:11px">${accessIcon}</span>
       ${status}
     </div>`;
     }).join("");
@@ -29172,77 +29519,87 @@
     const L = {
       inheritance: {
         icon: "🔗",
-        color: "#00ff00",
-        label: "Inheritance",
-        what: `<b>${source}</b> inherits from <b>${target}</b>. The child class (${source}) automatically gets all properties and methods of the parent (${target}).`,
-        city: `The GREEN LINE connects the child building (${source}) to its parent (${target}). They share the same DISTRICT and ROOF STYLE — the same family.`,
-        analogy: `${source} IS-A more specific type of ${target}. Like SportsCar being a specific type of Car.`
+        color: "#a78bfa",
+        label: "Family business · inheritance",
+        what: `<b>${source}</b> inherits from <b>${target}</b>. The child class (${source}) automatically gets all properties and methods of the parent (${target}), and can add or change its own.`,
+        city: `<b>${source}</b> and <b>${target}</b> stand on the SAME PLATFORM and share the same ROOF STYLE, and the child stands on see-through ghost copies of the parent's floors. The coloured RIDGE PATH on the platform runs from parent to child.`,
+        analogy: `<b>${target}</b> is the HEAD OFFICE and <b>${source}</b> is one of its BRANCHES. A branch gets head office's departments for free — that's why ${source} <i>is a</i> ${target}.`
       },
       composition: {
         icon: "◆",
-        color: "#f472b6",
-        label: "Composition (HAS-A)",
+        color: "#38bdf8",
+        label: "Owned unit · composition",
         what: `<b>${source}</b> contains an object of type <b>${target}</b> as one of its properties. This is a HAS-A relationship — not IS-A.`,
-        city: `The PINK LINE shows the ${source} building has a side module representing a ${target} object attached to it.`,
-        analogy: `${source} HAS-A ${target}. Like a Car having an Engine — the engine is part of the car, not a kind of car.`
+        city: `The smaller ANNEX joined to <b>${source}</b> by a WALKWAY (blue diamond on top, labelled ${target}).`,
+        analogy: `<b>${source}</b> OWNS A <b>${target}</b> UNIT and keeps it as part of itself — like a car company owning an engine workshop. ${source} is not a branch of ${target}; it simply has one.`
       },
       instantiation: {
         icon: "✦",
-        color: "#fbbf24",
-        label: "Instantiation (new object)",
-        what: `A method in <b>${source}</b> creates a new object of type <b>${target}</b> using the 'new' keyword. This is called instantiation.`,
-        city: `The ORANGE ARROW shows a factory line — a method in ${source} manufactures new ${target} objects at runtime.`,
-        analogy: `A factory worker (${source}) using a mould (the ${target} class) to produce products (the objects).`
+        color: "#ff6a00",
+        label: "Factory · instantiation",
+        what: `A method in <b>${source}</b> creates a new object of type <b>${target}</b> (<code>new ${target}()</code>). This is called instantiation.`,
+        city: `The orange CHIMNEY on <b>${source}</b>'s roof, labelled <code>new ${target}()</code>. The rising smoke = new objects being made.`,
+        analogy: `<b>${source}</b> is also a FACTORY: it produces brand-new <b>${target}</b> objects and sends them out into the program. One chimney per kind of object it makes.`
       },
       polymorphism: {
         icon: "🔀",
-        color: "#34d399",
-        label: "Polymorphism (Override)",
-        what: `<b>POLYMORPHISM</b> means "many forms." The method <b>${(source == null ? void 0 : source.split(".")[1]) || source}</b> exists in BOTH the parent and child class — but each has different code inside. When you call the method on any object in this family, the correct version runs automatically based on the actual type of the object.`,
-        city: `In the city, both buildings have a FLOOR at the same name. The child's floor has the TEAL UPWARD ARROW — it is the redesigned version. The parent's floor is the original. Same floor name, different room interior.`,
-        analogy: `A speak() method in Animal prints "...". Dog overrides it to print "Woof!". Cat overrides it to print "Meow!". You can call speak() on any Animal and get the right sound — without knowing which animal it is. That is polymorphism.`
+        color: "#00e5c8",
+        label: "Renovated department · polymorphism",
+        what: `<b>POLYMORPHISM</b> means "many forms." The method <b>${(source == null ? void 0 : source.split(".")[1]) || source}</b> exists in BOTH the parent and child class — but each has different code inside. When you call it on any object in this family, the right version runs automatically.`,
+        city: `Both buildings have a floor with the same name. The child's floor has the TEAL FRAME — the renovated version. The parent's floor is the original.`,
+        analogy: `Ask ANY branch of the family business to do this job: each branch answers in its own way, and the caller never needs to know which branch it's talking to. One name on the door, different work inside.`
       }
     };
     const l = L[lineType];
     if (!l) return null;
     const inheritedSection = lineType === "inheritance" ? buildInheritedMethodsHTML(findClassNode(target), findClassNode(source)) : "";
-    return `<div class="edu-header" style="border-color:${l.color}44;background:${l.color}11">
-    <span class="edu-icon">${l.icon}</span>
-    <div><div class="edu-concept" style="color:${l.color}">${l.label}</div>
-    <div class="edu-name">${source} ➜ ${target}</div></div></div>
-    <div class="edu-section"><div class="edu-label">📖 What is it?</div><div class="edu-body">${l.what}</div></div>
-    <div class="edu-section"><div class="edu-label">🏙 In this city</div><div class="edu-body">${l.city}</div></div>
-    <div class="edu-section"><div class="edu-label">💡 Analogy</div><div class="edu-body">${l.analogy}</div></div>
-    ${inheritedSection}`;
+    return panelShell({
+      accent: l.color,
+      role: l.label,
+      title: `${source} → ${target}`,
+      story: l.analogy,
+      code: l.what,
+      folds: fold("Where to look in the city", l.city) + sectionsToFolds(inheritedSection)
+    });
+  }
+  const stripLead = (h) => String(h || "").replace(/^\s*[^\p{L}\p{N}<]+\s*/u, "");
+  function sectionsToFolds(html) {
+    if (!html) return "";
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    return [...box.querySelectorAll(".edu-section")].map((sec) => {
+      var _a, _b;
+      const label = stripLead(((_a = sec.querySelector(".edu-label")) == null ? void 0 : _a.textContent) || "More");
+      const body = ((_b = sec.querySelector(".edu-body")) == null ? void 0 : _b.innerHTML) || "";
+      return fold(label, body);
+    }).join("");
+  }
+  function fold(label, body, open = false) {
+    if (!body) return "";
+    return `<details class="dp-fold"${open ? " open" : ""}><summary>${label}</summary><div class="dp-fold-body">${body}</div></details>`;
+  }
+  function panelShell({ accent = "#818cf8", role = "", title = "", sub = "", story = "", code = "", folds = "", footer = "" }) {
+    return `
+    <div class="dp-head" style="--accent:${accent}">
+      <div class="dp-head-row"><div class="dp-role">${role}</div><button class="panel-close" title="Close">✕</button></div>
+      <div class="dp-title">${title}</div>
+      ${sub ? `<div class="dp-sub">${sub}</div>` : ""}
+    </div>
+    <div class="dp-content" style="--accent:${accent}">
+      ${story ? `<p class="dp-story">${stripLead(story)}</p>` : ""}
+      ${code ? `<div class="dp-label">In code</div><p class="dp-text">${code}</p>` : ""}
+      ${folds ? `<div class="dp-folds">${folds}</div>` : ""}
+      ${footer}
+    </div>`;
   }
   function buildEduHTML(node, ownerName, indicatorType) {
     const lesson = getLesson(node, indicatorType);
-    if (!lesson) return '<div class="edu-na">Select a building or floor for its lesson.</div>';
-    const specific = buildSpecificExplanation(node, ownerName, indicatorType, lesson);
-    return `
-    <div class="edu-header" style="border-color:${lesson.color}44;background:${lesson.color}11">
-      <span class="edu-icon">${lesson.icon}</span>
-      <div>
-        <div class="edu-concept" style="color:${lesson.color}">${lesson.what.split(".")[0]}.</div>
-        <div class="edu-name">${(node == null ? void 0 : node.name) || ""}</div>
-      </div>
-    </div>
-    <div class="edu-section">
-      <div class="edu-label">🔍 This specific ${(node == null ? void 0 : node.type) === "method" || (node == null ? void 0 : node.type) === "function" ? "method" : "element"}</div>
-      <div class="edu-body">${specific.thisElement}</div>
-    </div>
-    ${specific.whySection}
-    <div class="edu-section">
-      <div class="edu-label">🏙 In this city</div>
-      <div class="edu-body">${specific.cityDesc}</div>
-    </div>
-    <div class="edu-section">
-      <div class="edu-label">💡 Concept reminder</div>
-      <div class="edu-body">${lesson.analogy}</div>
-    </div>
-    ${specific.codeDetails}
-  `;
+    if (!lesson) return { lesson: null };
+    const sp = buildSpecificExplanation(node, ownerName, indicatorType, lesson);
+    return { lesson, story: sp.cityDesc, code: calmCaps(sp.thisElement), folds: calmCaps(sectionsToFolds(sp.whySection) + fold("Where to look in the city", lesson.city)) };
   }
+  const CAPS_TERMS = /\b(OVERRIDES|OVERRIDING|POLYMORPHISM|PUBLIC|PRIVATE|PROTECTED|VIRTUAL|ABSTRACT METHOD|ABSTRACT|ENCAPSULATION|CONSTRUCTOR|METHOD|CLASS|INTERFACE|COMPOSITION|STATIC|TEAL ARROW POLE|ORANGE DIAMOND|YELLOW SCAFFOLDING FRAME|MAGENTA CUBE|GREEN SPHERE|RED DIAMOND|YELLOW PYRAMID|BLUE STRIP|PURPLE CUBE|PURPLE|CYAN|FLOOR|BUILDING|ANNEX|WALKWAY)\b/g;
+  const calmCaps = (h) => String(h || "").replace(CAPS_TERMS, (m) => m.toLowerCase());
   function buildSpecificExplanation(node, ownerName, indicatorType, lesson) {
     if (!node) return { thisElement: "Unknown element.", whySection: "", cityDesc: lesson.city, codeDetails: "" };
     const name = node.name || "?";
@@ -29273,19 +29630,25 @@
       if (cx > 5) {
         thisElement += ` Its high combined complexity (${cx}) makes it a large, wide building in the city — a refactoring candidate.`;
       }
-      cityDesc = `<b>${name}</b> appears as a building with <b>${mc} floor${mc !== 1 ? "s" : ""}</b>. ${inherits.length ? `It stands in the same DISTRICT as <b>${inherits[0]}</b> and shares its roof style — marking it as part of the same family.` : "It stands alone — it is a root class with no parent in this codebase."} ${cx > 5 ? "The tall, wide structure signals high complexity." : ""}`;
+      cityDesc = `🏢 <b>${name}</b> is a company with <b>${mc} department${mc !== 1 ? "s" : ""}</b> — one per floor${pc ? `, and ${pc} piece${pc !== 1 ? "s" : ""} of equipment (the cubes around its base)` : ""}. ${inherits.length ? `It's a <b>branch</b> of head office <b>${inherits[0]}</b>: it stands on the same family platform and wears the same roof style, and it got head office's departments for free.` : "It's an independent company — no head office above it."}${impls.length ? ` It holds the <b>${impls.join(", ")}</b> licence${impls.length !== 1 ? "s" : ""} (the plaque${impls.length !== 1 ? "s" : ""} by its front door), so it promises to run the departments ${impls.length !== 1 ? "they require" : "it requires"}.` : ""} ${cx > 5 ? "It's a big, busy company — lots going on inside (high complexity)." : ""}`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inFile}.</div></div>` : "";
     } else if (t === "abstractClass") {
       const abstractMethods = (node.children || []).filter((c) => c.isAbstract || c.type === "abstractMethod");
       thisElement = `<b>${name}</b> is an abstract class${inClass}. It cannot be instantiated directly — you cannot write <code>new ${name}()</code>. It has <b>${mc} method${mc !== 1 ? "s" : ""}</b> total, of which <b>${abstractMethods.length}</b> are abstract (must be implemented by subclasses).`;
       if (inherits.length) thisElement += ` It extends <b>${inherits[0]}</b>.`;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why make it abstract?</div><div class="edu-body"><b>${name}</b> defines the shared structure for a group of related classes, but some behaviour is intentionally left incomplete. Subclasses are forced to provide those missing implementations — ensuring every subclass is a complete, working version.</div></div>`;
-      cityDesc = `<b>${name}</b> appears as a PURPLE TOWER — dark, under construction. Its ${abstractMethods.length} abstract floor${abstractMethods.length !== 1 ? "s" : ""} are marked with yellow scaffolding. No objects can be created from it directly.`;
+      cityDesc = `🏗 <b>${name}</b> is a <b>franchise template</b> — that's why it stands in scaffolding: it's never finished and never opens its own doors. You can't create a ${name} directly, only one of its branches.${abstractMethods.length ? ` ${abstractMethods.length} of its floors ${abstractMethods.length !== 1 ? "are" : "is"} still empty and see-through: every branch must build ${abstractMethods.length !== 1 ? "them" : "it"} for real.` : ""}${mc > abstractMethods.length ? ` The solid floors are finished departments, ready for branches to inherit.` : ""}`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inFile}.</div></div>` : "";
     } else if (t === "interface") {
       thisElement = `<b>${name}</b> is an interface${inClass} — a pure contract with <b>${mc} method signature${mc !== 1 ? "s" : ""}</b>. Every class that implements <b>${name}</b> is legally required to provide all ${mc} of these methods, but each class can implement them differently.`;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why use an interface?</div><div class="edu-body">By programming to the <b>${name}</b> interface rather than a specific class, code becomes flexible — you can swap out any implementing class without changing the calling code. This is called "coding to an abstraction".</div></div>`;
-      cityDesc = `<b>${name}</b> appears as a CYAN BLUEPRINT BOARD. It has no solid walls — only a frame. The ${mc} floor${mc !== 1 ? "s" : ""} represent the method signatures every implementing building must include.`;
+      const holders = [];
+      clickMeshes.forEach((m) => {
+        var _a;
+        const h = ((_a = m.userData) == null ? void 0 : _a.licencePlate) && m.userData.licence === name ? m.userData.holder : null;
+        if (h && !holders.includes(h)) holders.push(h);
+      });
+      cityDesc = `🪪 <b>${name}</b> is a <b>licence</b> — that's why it's a plaque, not a building: nobody works here. It lists <b>${mc} department${mc !== 1 ? "s" : ""}</b> that any company holding it must run, each in its own way.${holders.length ? ` ${holders.map((h) => `<b>${h}</b>`).join(", ")} ${holders.length === 1 ? "holds" : "hold"} it — look for the matching plaque by ${holders.length === 1 ? "its" : "their"} front door.` : ""}`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inFile}.</div></div>` : "";
     } else if (node.isConstructor || indicatorType === "constructor") {
       const paramStr = params.length ? params.join(", ") : "no parameters";
@@ -29296,30 +29659,34 @@
         thisElement += ` It takes no parameters, so every new ${ownerName || name} object starts with the same default state.`;
       }
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why it exists</div><div class="edu-body">Without a constructor, objects of <b>${ownerName || name}</b> would have undefined or null fields. The constructor guarantees every new object is in a valid, ready-to-use state the moment it is created.</div></div>`;
-      cityDesc = `The MAGENTA CUBE on this floor marks it as the constructor — the opening crew. Every time a new <b>${ownerName || name}</b> object is born, this floor activates first.`;
+      cityDesc = `🎀 This is the <b>opening-day setup crew</b> of <b>${ownerName || name}</b>. Every time a new ${ownerName || name} is created, this crew works first — ${params.length ? `using what it's handed (${params.join(", ")}) to set the starting values` : "setting the starting values"} — and only then does the company open for business.`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inClass}${inFile}.</div></div>` : "";
     } else if (overrides || indicatorType === "override" || indicatorType === "polymorphism-override") {
       const parentMethod = overrides || "the parent method";
       thisElement = `<b>${name}</b> is a method in <b>${ownerName || "this class"}</b> that OVERRIDES <b>${parentMethod}</b> from its parent class. This is POLYMORPHISM — the method name is the same, but the behaviour in <b>${ownerName || "this class"}</b> is different from the parent's version.`;
       if (params.length) thisElement += ` Signature: <code>${name}(${params.join(", ")})</code>.`;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why override <b>${parentMethod}</b>?</div><div class="edu-body">The parent's version of <b>${parentMethod}</b> is too generic for what <b>${ownerName}</b> needs. By overriding it, <b>${ownerName}</b> provides its own specialised version. When code calls <code>${parentMethod}()</code> on ANY object in this family — parent or child — the right version runs automatically. That is POLYMORPHISM: same method name, different behaviour per class.</div></div>`;
-      cityDesc = `<b>Why a floor?</b> A floor represents a METHOD — something this class can DO. When a child class overrides a parent method, it still has the SAME FLOOR (same method name, same position in the building) but the INTERIOR is completely different code. The TEAL UPWARD ARROW on the left edge means: "this floor was redesigned from the parent's original — look up to the parent building to see where it came from." The horizontal stripe across the front marks it as polymorphic from any angle.`;
+      cityDesc = `🔨 A <b>renovated department</b>. <b>${ownerName || "This branch"}</b> inherited <b>${parentMethod}</b> from head office, then rebuilt the inside to work its own way. Same name on the door, different work inside — so when anyone asks a member of this family to <b>${parentMethod}</b>, each branch answers in its own way. That's polymorphism. Look for the fresh <b>teal frame</b> around this floor.`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Overrides <b>${parentMethod}</b> · Defined at ${lines}${inClass}${inFile}.</div></div>` : "";
     } else if (node.isVirtual || indicatorType === "virtual" || indicatorType === "polymorphism-virtual") {
       thisElement = `<b>${name}</b> is a VIRTUAL method in <b>${ownerName || "this class"}</b>. It provides a default implementation that subclasses are allowed (but not required) to replace with their own version.`;
       if (params.length) thisElement += ` It takes: <i>${params.join(", ")}</i>.`;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why mark it virtual?</div><div class="edu-body">Making <b>${name}</b> virtual signals to subclasses: "this behaviour is intentionally overridable". It is the parent's way of designing for extension — offering a sensible default while leaving the door open for specialisation.</div></div>`;
-      cityDesc = `The ORANGE DIAMOND on this floor marks it as virtual — a floor the architect designed to be freely renovated by subclasses. The default implementation is usable as-is, but can be replaced.`;
+      cityDesc = `🪧 This department has a sign saying <b>"branches may renovate"</b>. <b>${ownerName || "Head office"}</b> provides a working version, but any branch is allowed to rebuild it its own way.`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inClass}${inFile}.</div></div>` : "";
     } else if (node.isAbstract || indicatorType === "abstract" || indicatorType === "polymorphism-abstract") {
       thisElement = `<b>${name}</b> is an ABSTRACT METHOD in <b>${ownerName || "this class"}</b>. It has no body — no code inside. Every non-abstract subclass of <b>${ownerName || "this class"}</b> is forced to provide its own implementation.`;
       if (params.length) thisElement += ` Signature: <code>${name}(${params.join(", ")})</code>.`;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why leave it empty?</div><div class="edu-body"><b>${ownerName}</b> knows that every subclass MUST have a <b>${name}</b> method, but it cannot predict what each subclass should do. Making it abstract enforces the contract without dictating the implementation.</div></div>`;
-      cityDesc = `The YELLOW SCAFFOLDING FRAME on this floor shows it is abstract — a floor that exists only as a structural requirement. Subclasses must build the real floor.`;
+      cityDesc = `🏗 An <b>empty floor</b> — see-through, just a yellow outline. <b>${ownerName || "Head office"}</b> reserved the space and put <b>${name}</b> on the door, but nothing is built inside: every branch must build the real department.`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inClass}${inFile}. No body — subclasses must implement.</div></div>` : "";
     } else if (indicatorType && indicatorType.startsWith("access-")) {
       const lvl = indicatorType.replace("access-", "");
-      const shapes = { public: "GREEN SPHERE", private: "RED OCTAHEDRON", protected: "ORANGE PYRAMID" };
+      const doors = {
+        public: `🪟 The <b>${name}</b> department is <b>open to the public</b> — big clear windows, so anyone can see in, and any code can walk in and use it.`,
+        private: `🧱 The <b>${name}</b> department is <b>staff only</b> — it has no windows at all. Nobody outside <b>${ownerName || "this company"}</b> can see in or go in. It's the back office.`,
+        protected: `🌫 The <b>${name}</b> department is <b>family business only</b> — frosted glass: outsiders can't see in, but <b>${ownerName || "this company"}</b> and its branches may go in.`
+      };
       const meanings = {
         public: `<b>${name}</b> is PUBLIC${inClass}. Any code anywhere can call it. It is part of the visible interface of <b>${ownerName || "this class"}</b>.`,
         private: `<b>${name}</b> is PRIVATE${inClass}. Only code inside <b>${ownerName || "this class"}</b> itself can call it. It is a hidden internal detail — this is ENCAPSULATION.`,
@@ -29332,8 +29699,13 @@
       };
       thisElement = meanings[lvl] || meanings.public;
       whySection = `<div class="edu-section"><div class="edu-label">🤔 Why this access level?</div><div class="edu-body">${whys[lvl] || whys.public}</div></div>`;
-      cityDesc = `The ${shapes[lvl] || "INDICATOR"} on this floor shows its access level. ${lvl === "public" ? "Open to all visitors." : lvl === "private" ? "Staff-only — no entry for outsiders." : "Family-only — subclasses welcome, strangers not."}`;
+      cityDesc = doors[lvl] || doors.public;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Method <b>${name}</b> at ${lines}${inClass}${inFile}.</div></div>` : "";
+    } else if (indicatorType === "inherited") {
+      const from = classOwningMethod(node);
+      thisElement = `<b>${name}</b> is a method that <b>${ownerName || "this class"}</b> inherits from ${from ? `<b>${from}</b>` : "its parent class"} — it didn't write it, it gets it automatically.`;
+      cityDesc = `👻 A <b>ghost floor</b>: this department came <b>free from head office</b>${from ? ` (<b>${from}</b>)` : ""}. <b>${ownerName || "This branch"}</b> didn't build <b>${name}</b> — it's a see-through copy of head office's department, ready to use because ${ownerName || "it"} is part of the family business.`;
+      codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inFile}.</div></div>` : "";
     } else if (t === "method" || t === "function") {
       const paramStr = params.length ? `(<i>${params.join(", ")}</i>)` : "()";
       const cxNote = cx > 5 ? ` It has a high cyclomatic complexity of <b>${cx}</b> — many conditional branches, a refactoring candidate.` : cx > 2 ? ` It has moderate complexity (${cx}) — some branching logic inside.` : " It is straightforward with low complexity.";
@@ -29343,84 +29715,31 @@
       const mods = (node.modifiers || []).filter((m) => m !== access);
       if (mods.length) thisElement += ` Modifiers: <i>${mods.join(", ")}</i>.`;
       whySection = params.length ? `<div class="edu-section"><div class="edu-label">📥 Parameters</div><div class="edu-body">${name} receives: <b>${params.join(", ")}</b>. These are the inputs it needs to do its work.</div></div>` : "";
-      cityDesc = `This is one FLOOR of the <b>${ownerName || "building"}</b>. ${cx > 5 ? "Its tall height reflects high complexity — many code paths inside." : cx > 2 ? "Its moderate height reflects some branching logic." : "Its compact height reflects simple, focused logic."}`;
+      const door = access === "private" ? "No windows: it's <b>staff only</b>." : access === "protected" ? "Frosted glass: it's <b>family business only</b> — this company and its branches." : "Big clear windows: it's <b>open to the public</b>.";
+      cityDesc = `🚪 The <b>${name}</b> department of <b>${ownerName || "this company"}</b> — one floor of the building. ${door} ${cx > 5 ? "It's a tall floor: lots of different paths through this department (high complexity)." : cx > 2 ? "There's some decision-making inside." : "Its work is simple and focused."}`;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 In your code</div><div class="edu-body">Defined at ${lines}${inClass}${inFile}.</div></div>` : "";
     } else {
       thisElement = `<b>${name}</b> — ${lesson.what}`;
-      cityDesc = lesson.city;
+      cityDesc = lesson.analogy;
       codeDetails = lines ? `<div class="edu-section"><div class="edu-label">📄 Location</div><div class="edu-body">${lines}${inClass}${inFile}</div></div>` : "";
     }
     return { thisElement, whySection, cityDesc, codeDetails };
   }
   function openDetailPanel(nodeOrLine, ownerName, lineInfo, ninfo) {
     var _a;
-    if (lineInfo) {
-      const icon = lineInfo.lineType === "inheritance" ? "🔗" : lineInfo.lineType === "composition" ? "◆" : "✦";
-      const html = getLineLessonHTML(lineInfo.lineType, lineInfo.source, lineInfo.target);
-      detailPanel.innerHTML = `
-      <div class="panel-header">
-        <span class="panel-icon">${icon}</span>
-        <span class="panel-title">${lineInfo.source} → ${lineInfo.target}</span>
-        <button class="panel-close">✕</button>
-      </div>
-      <div class="edu-wrap">${html || "No lesson available."}</div>`;
-      detailPanel.classList.remove("hidden");
-      detailPanel.querySelector(".panel-close").addEventListener("click", () => {
-        closeDetailPanel();
-        clearSelection();
-      });
-      return;
-    }
-    if (ninfo == null ? void 0 : ninfo.isCompositionModule) {
-      const src = ninfo.ownerName || "this class";
-      const tgt = ninfo.compositionTarget || "another class";
-      const html = getLineLessonHTML("composition", src, tgt);
-      detailPanel.innerHTML = `
-      <div class="panel-header"><span class="panel-icon">◆</span><span class="panel-title">${src} HAS-A ${tgt}</span><button class="panel-close">✕</button></div>
-      <div class="edu-section" style="padding:10px 14px 0">
-        <div class="edu-label">🏗 What this annex building means</div>
-        <div class="edu-body">This smaller building physically attached to <b>${src}</b>'s side is its <b>composition annex</b>. It represents that <b>${src}</b> stores a <b>${tgt}</b> object as one of its own properties — it literally CONTAINS one. The covered walkway connecting them shows they work closely together. This is a HAS-A relationship, not IS-A (inheritance).</div>
-      </div>
-      <div class="edu-wrap">${html || ""}</div>`;
-      detailPanel.classList.remove("hidden");
-      detailPanel.querySelector(".panel-close").addEventListener("click", () => {
-        closeDetailPanel();
-        clearSelection();
-      });
-      return;
-    }
-    if (ninfo == null ? void 0 : ninfo.isInstantiationChimney) {
-      const src = ninfo.sourceClass || "this class";
-      const tgt = ninfo.targetClass || "another class";
-      const html = getLineLessonHTML("instantiation", src, tgt);
-      detailPanel.innerHTML = `
-      <div class="panel-header"><span class="panel-icon">🏭</span><span class="panel-title">${src} manufactures ${tgt}</span><button class="panel-close">✕</button></div>
-      <div class="edu-section" style="padding:10px 14px 0">
-        <div class="edu-label">🏭 What this chimney means</div>
-        <div class="edu-body">The <b>orange chimney stack</b> rising from the roof of <b>${src}</b> means: somewhere inside this class, a method calls <code>new ${tgt}()</code>. Each time that runs, a brand-new <b>${tgt}</b> object is born in memory.<br><br>
-      <b>Why a chimney?</b> A factory chimney is the universal symbol of production. The class is a <em>factory</em> — it manufactures objects. The glowing ring at the top is the furnace mouth. The orange smoke puffs are the objects being produced, drifting up into memory. One chimney per class being created — so if a class instantiates 3 different types, it has 3 chimneys.</div>
-      </div>
-      <div class="edu-wrap">${html || ""}</div>`;
-      detailPanel.classList.remove("hidden");
-      detailPanel.querySelector(".panel-close").addEventListener("click", () => {
-        closeDetailPanel();
-        clearSelection();
-      });
-      return;
-    }
-    if (ninfo == null ? void 0 : ninfo.isInheritancePlinth) {
+    hideTooltip();
+    let rel = null;
+    if (lineInfo) rel = [lineInfo.lineType, lineInfo.source, lineInfo.target];
+    else if (ninfo == null ? void 0 : ninfo.isCompositionModule) rel = ["composition", ninfo.ownerName || "this class", ninfo.compositionTarget || "another class"];
+    else if (ninfo == null ? void 0 : ninfo.isInstantiationChimney) rel = ["instantiation", ninfo.sourceClass || "this class", ninfo.targetClass || "another class"];
+    else if (ninfo == null ? void 0 : ninfo.isInheritancePlinth) {
       const root = ninfo.familyRoot || "a base class";
-      const child = ninfo.childClass;
-      const parent = ninfo.parentClass;
-      const html = getLineLessonHTML("inheritance", child || root, parent || root);
-      detailPanel.innerHTML = `
-      <div class="panel-header"><span class="panel-icon">🔗</span><span class="panel-title">${root} inheritance family</span><button class="panel-close">✕</button></div>
-      <div class="edu-section" style="padding:10px 14px 0">
-        <div class="edu-label">🏛 What this shared platform means</div>
-        <div class="edu-body">All buildings standing on this <b>raised platform</b> belong to the same inheritance family — they all extend <b>${root}</b> directly or indirectly. The shared ground shows they share a common ancestor. The accent-coloured <b>ridge path</b> connecting each child to its parent shows the direct IS-A link. Buildings deeper in the hierarchy stand on slightly lower ground, showing distance from the root.</div>
-      </div>
-      ${html ? `<div class="edu-wrap">${html}</div>` : ""}`;
+      rel = ["inheritance", ninfo.childClass || root, ninfo.parentClass || root];
+    }
+    if (rel) {
+      detailPanel.innerHTML = getLineLessonHTML(...rel) || panelShell({ title: `${rel[1]} → ${rel[2]}`, story: "No lesson available." });
       detailPanel.classList.remove("hidden");
+      detailPanel.scrollTop = 0;
       detailPanel.querySelector(".panel-close").addEventListener("click", () => {
         closeDetailPanel();
         clearSelection();
@@ -29435,6 +29754,7 @@
     const indicatorType = (ninfo == null ? void 0 : ninfo.indicatorType) || null;
     detailPanel.innerHTML = buildDetailHTML(node, ownerName, indicatorType);
     detailPanel.classList.remove("hidden");
+    detailPanel.scrollTop = 0;
     detailPanel.querySelectorAll(".method-row[data-name]").forEach((row) => {
       row.addEventListener("click", () => focusMeshByName(row.dataset.name, node.name));
     });
@@ -29459,64 +29779,45 @@
     detailPanel.classList.add("hidden");
   }
   function buildDetailHTML(node, ownerName, indicatorType) {
-    const concepts = detectOOPConcepts(node);
+    const edu = buildEduHTML(node, ownerName, indicatorType || null);
+    const lesson = edu.lesson;
     const methods = (node.children || []).filter((c) => c.type === "method" || c.type === "function");
-    const props = (node.members || []).filter((m) => ["property", "attribute", "field"].includes(m.type));
-    const conceptsHTML = concepts.length ? `
-    <div class="section-title">🧬 OOP Concepts</div>
-    <div class="concept-grid">
-      ${concepts.map((c) => `<div class="concept-card" style="border-color:${c.color}44;background:${c.color}11">
-        <span class="concept-icon">${c.icon}</span>
-        <div><div class="concept-label" style="color:${c.color}">${c.label}</div>
-        <div class="concept-desc">${c.desc}</div></div></div>`).join("")}
-    </div>` : "";
-    const methodsHTML = methods.length ? `
-    <div class="section-title">⚙ Methods (${methods.length})</div>
-    <div class="method-list">
-      ${methods.map((m) => {
-      const mc = detectOOPConcepts(m, node.name);
-      const badges = mc.map((c) => `<span class="mini-badge" title="${c.desc}" style="color:${c.color}">${c.icon}</span>`).join("");
-      return `<div class="method-row" data-name="${m.name}" title="Fly to this floor">
-          <span class="method-icon">${methodIcon(m)}</span>
-          <span class="method-name">${m.name}</span>
-          <span class="method-badges">${badges}</span>
-          ${m.complexity > 1 ? `<span class="cx-badge">cx:${m.complexity}</span>` : ""}
-          ${m.lineStart ? `<span class="line-ref">L${m.lineStart}</span>` : ""}
-        </div>`;
-    }).join("")}
-    </div>` : "";
-    const propsHTML = props.length ? `
-    <div class="section-title">📦 Properties (${props.length})</div>
-    <div class="prop-list">
-      ${props.map((p) => `<div class="prop-row">
-        <span class="prop-access">${accessIcon(p.access)}</span>
-        <span class="prop-name">${p.name}</span>
-        ${p.dataType ? `<span class="prop-type">${p.dataType}</span>` : ""}
-      </div>`).join("")}
-    </div>` : "";
-    const inhHTML = (node.inherits || []).length ? `
-    <div class="section-title">🔗 Inheritance</div>
-    <div class="inherit-list">${node.inherits.map((i) => `<div class="inherit-row">extends <b>${i}</b></div>`).join("")}</div>` : "";
-    const implHTML = (node.implements || []).length ? `
-    <div class="section-title">📋 Implements</div>
-    <div class="inherit-list">${node.implements.map((i) => `<div class="inherit-row"><b>${i}</b></div>`).join("")}</div>` : "";
-    return `
-    <div class="panel-header">
-      <span class="panel-icon">${nodeIcon(node.type)}</span>
-      <span class="panel-title">${node.name || "?"}</span>
-      ${typeBadge(node.type)}
-      <button class="panel-close" title="Close">✕</button>
-    </div>
-    ${ownerName ? `<div class="detail-owner">↳ in <b>${ownerName}</b></div>` : ""}
-    <div class="detail-stats">
-      ${node.lineStart ? `<span class="detail-stat">L${node.lineStart}–${node.lineEnd || node.lineStart}</span>` : ""}
-      ${node.complexity > 1 ? `<span class="detail-stat" style="color:#f87171">Complexity ${node.complexity}</span>` : ""}
-      ${node.fileName ? `<span class="detail-stat">📁 ${node.fileName}</span>` : ""}
-    </div>
-    ${node.fileName ? `<button class="btn-open-file">📂 Open in Editor — L${node.lineStart || 1}</button>` : ""}
-    <div class="edu-wrap">${buildEduHTML(node, ownerName, indicatorType || null)}</div>
-    ${conceptsHTML}${inhHTML}${implHTML}${methodsHTML}${propsHTML}
-  `;
+    const props = (node.members || []).filter((m) => ["property", "attribute", "field", "constant", "static"].includes(m.type));
+    const isType = ["class", "abstractClass", "interface"].includes(node.type);
+    const where = [
+      ownerName ? `in <b>${ownerName}</b>` : "",
+      node.fileName || "",
+      node.lineStart ? `line ${node.lineStart}${node.lineEnd && node.lineEnd !== node.lineStart ? `–${node.lineEnd}` : ""}` : ""
+    ].filter(Boolean).join(" · ");
+    let folds = edu.folds || "";
+    if (isType && methods.length) {
+      folds += fold(`Departments <span class="dp-count">${methods.length}</span>`, `<div class="dp-list">${methods.map((m) => {
+        const acc = m.access || "public";
+        return `<div class="method-row dp-row" data-name="${m.name}" title="Fly to this floor">
+        <span class="dp-dot dp-${acc}"></span><span class="dp-row-name">${m.name}()</span>
+        <span class="dp-row-meta">${m.isConstructor ? "setup crew" : m.overrides ? "renovated" : m.isAbstract ? "scaffolding" : acc}</span></div>`;
+      }).join("")}</div>`);
+    }
+    if (isType && props.length) {
+      folds += fold(`Equipment <span class="dp-count">${props.length}</span>`, `<div class="dp-list">${props.map((p) => `
+      <div class="dp-row"><span class="dp-dot dp-${p.access || "public"}"></span><span class="dp-row-name">${p.name}</span>
+      ${p.dataType ? `<span class="dp-row-meta">${p.dataType}</span>` : ""}</div>`).join("")}</div>`);
+    }
+    if (isType && (node.implements || []).length) {
+      folds += fold("Licences it holds", node.implements.map((i) => `<b>${i}</b>`).join(", "));
+    }
+    if (!lesson && !folds) folds = fold("Details", detectOOPConcepts(node).map((c) => c.label).join(" · ") || "—", true);
+    const footer = node.fileName ? `<button class="btn-open-file dp-open">Open in editor <span>${node.lineStart ? `· line ${node.lineStart}` : ""}</span></button>` : "";
+    return panelShell({
+      accent: (lesson == null ? void 0 : lesson.color) || "#818cf8",
+      role: (lesson == null ? void 0 : lesson.role) || (node.type || "").toUpperCase(),
+      title: `${node.name || "?"}${node.type === "method" || node.type === "function" ? "()" : ""}`,
+      sub: where,
+      story: edu.story || "",
+      code: edu.code || "",
+      folds,
+      footer
+    });
   }
   const FILTERS = {
     classes: { label: "Classes", icon: "🏛", active: true },
@@ -29543,12 +29844,12 @@
     });
     filterPanel.querySelector(".fp-all").addEventListener("click", () => {
       Object.keys(FILTERS).forEach((k) => FILTERS[k].active = true);
-      filterPanel.querySelectorAll(".fp-btn").forEach((b) => b.classList.add("active"));
+      filterPanel.querySelectorAll(".fp-btn").forEach((b2) => b2.classList.add("active"));
       applyFilters();
     });
     filterPanel.querySelector(".fp-none").addEventListener("click", () => {
       Object.keys(FILTERS).forEach((k) => FILTERS[k].active = false);
-      filterPanel.querySelectorAll(".fp-btn").forEach((b) => b.classList.remove("active"));
+      filterPanel.querySelectorAll(".fp-btn").forEach((b2) => b2.classList.remove("active"));
       applyFilters();
     });
   }
@@ -29565,79 +29866,55 @@
       }
       if (ud.isFloorGroup && !FILTERS.methods.active) vis = false;
       if ((ud.compositionModule || ud.compositionAnnex || ud.compositionWalkway) && !FILTERS.composition.active) vis = false;
+      if (ud.licencePlate && !FILTERS.interfaces.active) vis = false;
+      if (ud.inheritedFloorGroup && (!FILTERS.inheritance.active || !FILTERS.methods.active)) vis = false;
       if ((ud.instantiationChimney || ud.instantiationPuff) && !FILTERS.instantiation.active) vis = false;
       if ((ud.inheritancePlinth || ud.inheritanceRidge || ud.inheritanceFamilyStripe || ud.inheritanceFamilyRoof) && !FILTERS.inheritance.active) vis = false;
-      if ((ud.inheritanceMethodMarker || ud.indicatorType === "override" || ud.indicatorType === "polymorphism-virtual" || ud.indicatorType === "polymorphism-abstract") && !FILTERS.polymorphism.active) vis = false;
+      if ((ud.inheritanceMethodMarker || ud.renovationTrim || ud.indicatorType === "override" || ud.indicatorType === "polymorphism-virtual" || ud.indicatorType === "polymorphism-abstract") && !FILTERS.polymorphism.active) vis = false;
       if (obj.visible !== vis) obj.visible = vis;
     });
   }
   function buildLegend() {
+    const sw = (bg, extra = "") => `<span class="legend-swatch" style="background:${bg};${extra}"></span>`;
     legendEl.innerHTML = `
-    <div class="legend-title">🗺 Legend <button class="legend-toggle-btn" id="legend-toggle">Hide</button></div>
+    <div class="legend-title">🗺 The story <button class="legend-toggle-btn" id="legend-toggle">Hide</button></div>
     <div class="legend-items" id="legend-items">
+      <div class="legend-row legend-lead">Code City is a <b>city of companies</b>. Every shape is part of that one story.</div>
 
-      <div class="legend-section">① BUILDING BASE — what type is it?</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#3b82f6"></span> Blue base = Regular Class</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#8b5cf6"></span> Purple base = Abstract Class</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#06b6d4"></span> Cyan base = Interface</div>
-      <div class="legend-row legend-note">Taller building = more methods · Wider = more properties</div>
+      <div class="legend-section">① Companies — your classes</div>
+      <div class="legend-row">${sw("#3b82f6")} Blue base = a company <span class="legend-oop">class</span></div>
+      <div class="legend-row">${sw("#8b5cf6", "outline:2px dashed #facc15;outline-offset:1px")} In scaffolding = franchise template <span class="legend-oop">abstract class</span></div>
+      <div class="legend-row">${sw("#0b1220", "border:2px solid #cbd5e1")} Plaque on a pedestal = a licence <span class="legend-oop">interface</span></div>
+      <div class="legend-row">${sw("#0b1220", "border:2px solid #cbd5e1;transform:scale(.7)")} Same plaque by a door = holds it <span class="legend-oop">implements</span></div>
+      <div class="legend-row legend-note">Taller = more departments · wider = more equipment</div>
 
-      <div class="legend-section">② ROOF + STRIPES — who does it inherit from?</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:linear-gradient(135deg,#f59e0b,#10b981,#a78bfa)"></span> Roof &amp; stripe colour = inheritance group</div>
-      <div class="legend-row legend-note">Classes with the <b style="color:#94a3b8">same colour roof</b> all inherit</div>
-      <div class="legend-row legend-note">from the same base class (e.g. all extend Animal)</div>
-      <div class="legend-row legend-note">Roof <b style="color:#94a3b8">shape</b> also groups them — same shape,</div>
-      <div class="legend-row legend-note">same parent (flat/pyramid/spire/dome per group)</div>
-      <div class="legend-row legend-note">No roof = does not inherit from anything</div>
+      <div class="legend-section">② Departments — one floor per method</div>
+      <div class="legend-row legend-note">The windows show who may come in:</div>
+      <div class="legend-row">${sw("#9fd8ff", "border:2px solid #2b2f38")} Big clear windows = anyone <span class="legend-oop">public</span></div>
+      <div class="legend-row">${sw("#e8eef6", "border:2px solid #2b2f38;opacity:.6")} Frosted glass = family only <span class="legend-oop">protected</span></div>
+      <div class="legend-row">${sw("#374151", "border:1px solid #555")} No windows = staff only <span class="legend-oop">private</span></div>
+      <div class="legend-row">${sw("transparent", "border:2px solid #facc15")} See-through floor = empty, must be built <span class="legend-oop">abstract</span></div>
+      <div class="legend-row">${sw("#ff00ff")} Magenta cube = setup crew <span class="legend-oop">constructor</span></div>
 
-      <div class="legend-section">③ FLOORS — one per method</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#e5c000"></span> Yellow floor = Public method</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#374151;border:1px solid #555"></span> Dark floor = Private method</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#b45309"></span> Amber floor = Protected method</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#4338ca"></span> Indigo floor = Abstract method</div>
+      <div class="legend-section">③ Family business — head office &amp; branches</div>
+      <div class="legend-row">${sw("linear-gradient(135deg,#f59e0b,#10b981,#a78bfa)")} Same roof + platform = one family <span class="legend-oop">inheritance</span></div>
+      <div class="legend-row">${sw("rgba(96,165,250,.35)", "border:1px solid #60a5fa")} Ghost floor at the bottom = free from head office <span class="legend-oop">inherited</span></div>
+      <div class="legend-row">${sw("transparent", "border:2px solid #00e5c8")} Teal frame = renovated <span class="legend-oop">override</span></div>
+      <div class="legend-row">${sw("#ff8800", "transform:rotate(45deg) scale(.8)")} Orange diamond = may renovate <span class="legend-oop">virtual</span></div>
 
-      <div class="legend-section">④ SHAPES ON FLOORS — access + OOP markers</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#22c55e;border-radius:50%"></span> Green sphere = Public access</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#f59e0b;clip-path:polygon(50% 0%,0% 100%,100% 100%)"></span> Yellow triangle = Protected access</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ef4444;transform:rotate(45deg)"></span> Red diamond = Private access</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ff00ff"></span> Magenta cube = Constructor</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#00e5c8"></span> Teal arrow pole = Override (replaces parent)</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ff8800"></span> Orange strip = Virtual method (can be overridden)</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ffff00"></span> Yellow frame = Abstract method (must be implemented)</div>
+      <div class="legend-section">④ Equipment — cubes round the base</div>
+      <div class="legend-row">${sw("#00ff88")} Green = equipment / records <span class="legend-oop">property</span></div>
+      <div class="legend-row">${sw("#ff6600")} Orange = never changes <span class="legend-oop">constant</span></div>
+      <div class="legend-row">${sw("#9932cc")} Purple = company noticeboard <span class="legend-oop">static</span></div>
 
-      <div class="legend-section">⑤ SMALL CUBES AROUND BASE — properties</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#00ff88"></span> Green cube = Property / Field</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ff6600"></span> Orange cube = Constant</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#9932cc"></span> Purple cube = Static member</div>
+      <div class="legend-section">⑤ How companies work together</div>
+      <div class="legend-row">${sw("#1a6fbf")} Annex + walkway = owns a unit <span class="legend-oop">composition</span></div>
+      <div class="legend-row">${sw("#ff4400", "border-radius:50%")} Chimney + smoke = factory <span class="legend-oop">new X()</span></div>
 
-      <div class="legend-section">⑥ RELATIONSHIPS</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#1e3a1e;border:1px solid #4ade80"></span> Shared platform = Inheritance family</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#1a6fbf"></span> Side annex = Composition (has-a)</div>
-      <div class="legend-row"><span class="legend-swatch" style="background:#ff4400;border-radius:50%"></span> Chimney = Instantiation (new X())</div>
-
-      <div class="legend-section">⑦ PANEL &amp; TOOLTIP SYMBOLS</div>
-      <div class="legend-row"><span class="legend-sym">🏛</span> Class</div>
-      <div class="legend-row"><span class="legend-sym">🔷</span> Abstract Class</div>
-      <div class="legend-row"><span class="legend-sym">📋</span> Interface</div>
-      <div class="legend-row"><span class="legend-sym">⚙</span> Method / Function</div>
-      <div class="legend-row"><span class="legend-sym">🔧</span> Constructor</div>
-      <div class="legend-row"><span class="legend-sym">◇</span> Abstract Method (no body)</div>
-      <div class="legend-row"><span class="legend-sym">◈</span> Virtual Method (can be overridden)</div>
-      <div class="legend-row"><span class="legend-sym">🔀</span> Override / Polymorphism</div>
-      <div class="legend-row"><span class="legend-sym">⊞</span> Static Member</div>
-      <div class="legend-row"><span class="legend-sym">🌐</span> Public Access</div>
-      <div class="legend-row"><span class="legend-sym">🛡</span> Protected Access</div>
-      <div class="legend-row"><span class="legend-sym">🔒</span> Private Access</div>
-      <div class="legend-row"><span class="legend-sym">◆</span> Composition (has-a)</div>
-      <div class="legend-row"><span class="legend-sym">🔗</span> Inheritance Link</div>
-      <div class="legend-row"><span class="legend-sym">✦</span> Instantiation (new object)</div>
-      <div class="legend-row"><span class="legend-sym">🔥</span> High Complexity</div>
-
-      <div class="legend-section">⑧ HOW TO USE</div>
-      <div class="legend-row">Hover any shape → tooltip explains it</div>
-      <div class="legend-row">Click → full OOP lesson</div>
-      <div class="legend-row">Double-click building → enter it</div>
-      <div class="legend-row">Ctrl+Click → open file in editor</div>
+      <div class="legend-section">⑥ Explore</div>
+      <div class="legend-row">▶ Story tour — a guided walk through your code</div>
+      <div class="legend-row">Hover = its part of the story · Click = full lesson</div>
+      <div class="legend-row">Double-click = whole company · Ctrl/Cmd+Click = open code</div>
     </div>`;
     document.getElementById("legend-toggle").addEventListener("click", (e) => {
       const el = document.getElementById("legend-items");
@@ -29763,6 +30040,15 @@
         roofShape: ud.roofShape || null
       };
     }
+    if (ud.licencePlate) {
+      return { node: findClassNode(ud.licence) || ud.node || null, ownerName: null };
+    }
+    if (ud.inheritedFloor) {
+      return { node: ud.node, ownerName: ud.ownerClassName || null, indicatorType: "inherited", parentClassName: ud.parentClassName };
+    }
+    if (ud.inheritanceMethodMarker && ud.node) {
+      return { node: ud.node, ownerName: ud.ownerClassName || null, indicatorType: ud.markerType === "override" ? "override" : "inherited" };
+    }
     if (ud.indicatorType || ud.isConstructorIndicator || ud.oopConcept) {
       return {
         node: ud.node || null,
@@ -29810,18 +30096,6 @@
   renderer.domElement.addEventListener("click", (e) => {
     var _a, _b;
     if (isDragging) return;
-    if (insideViewActive && insideRooms.length) {
-      raycaster.setFromCamera(mouse, camera);
-      const rhits = raycaster.intersectObjects(insideRooms, false);
-      if (rhits.length) {
-        const rm = rhits[0].object;
-        if (rm.userData.node) {
-          openDetailPanel(rm.userData.node, rm.userData.ownerName, null, { indicatorType: null });
-        }
-        return;
-      }
-      return;
-    }
     raycaster.setFromCamera(mouse, camera);
     if (lineMeshes.length) {
       raycaster.params.Line = { threshold: 1.2 };
@@ -29865,26 +30139,18 @@
   });
   renderer.domElement.addEventListener("dblclick", () => {
     var _a;
-    if (insideViewActive) return;
     raycaster.setFromCamera(mouse, camera);
     const hits = raycaster.intersectObjects(clickMeshes, false);
     if (!hits.length) return;
-    const mesh = hits[0].object;
-    let cur = mesh;
-    while (cur) {
-      if ((_a = cur.userData) == null ? void 0 : _a.isBuilding) {
-        enterBuilding(cur);
-        return;
-      }
-      cur = cur.parent;
-    }
+    let cur = hits[0].object;
+    while (cur && !((_a = cur.userData) == null ? void 0 : _a.isBuilding)) cur = cur.parent;
+    if (!(cur == null ? void 0 : cur.userData.node)) return;
+    openDetailPanel(cur.userData.node, null, null, { indicatorType: null });
+    flyTo(cur);
   });
   function doHoverRaycast() {
-    if (insideViewActive) {
-      hideTooltip();
-      return;
-    }
     if (effects.isRising) return;
+    if (tour.active) return;
     if (!clickMeshes.length) return;
     raycaster.setFromCamera(mouse, camera);
     if (lineMeshes.length) {
@@ -29910,11 +30176,14 @@
       const mesh = hits[0].object;
       if (mesh !== hoveredMesh) {
         applyHover(mesh);
+        renderer.domElement.style.cursor = "pointer";
+        if (mesh === selectedMesh && !detailPanel.classList.contains("hidden")) {
+          hideTooltip();
+          return;
+        }
         const ninfo = getNodeInfo(mesh);
         showTooltip(mouseX, mouseY, ninfo.node, ninfo.ownerName, ninfo.indicatorType, ninfo);
-        renderer.domElement.style.cursor = "pointer";
-        renderer.domElement.style.cursor = "pointer";
-      } else {
+      } else if (!tooltipEl.classList.contains("hidden")) {
         positionTooltip(mouseX, mouseY);
       }
     } else {
@@ -29931,6 +30200,7 @@
     showLoading(`Building city… (${files.length} files)`);
     setTimeout(() => {
       try {
+        if (tour.active) tour.stop();
         visualizer.clear();
         clickMeshes = [];
         removeGlowMeshes(hoverGlowMeshes);
@@ -29951,6 +30221,7 @@
           firstCity = false;
           minimap.fit();
           lastInteraction = clock.getElapsedTime();
+          tour.offer();
         } else {
           showError(result.error || "Visualization failed");
           showInfo("No OOP structures found.");
@@ -29968,6 +30239,7 @@
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
     atmosphere.resize(container.clientWidth, container.clientHeight);
+    tour.relayout();
   });
   const clock = new Clock();
   let firstCity = true;
@@ -29995,7 +30267,8 @@
   sceneControls.innerHTML = `
   <button id="btn-theme" title="Toggle day / night"></button>
   <button id="btn-orbit" title="Slowly orbit when idle"></button>
-  <button id="btn-home" title="Fly back to the whole city">⌂ Overview</button>`;
+  <button id="btn-home" title="Fly back to the whole city">⌂ Overview</button>
+  <button id="btn-tour" class="btn-tour" title="A guided walk through your code">▶ Story tour</button>`;
   document.getElementById("container").appendChild(sceneControls);
   const btnTheme = document.getElementById("btn-theme");
   const btnOrbit = document.getElementById("btn-orbit");
@@ -30088,38 +30361,151 @@
     el.classList.add("hidden");
     return { fit, render };
   })();
+  const tour = (() => {
+    const card = document.createElement("div");
+    card.id = "story-card";
+    card.className = "hidden";
+    document.getElementById("container").appendChild(card);
+    const invite = document.createElement("button");
+    invite.id = "story-invite";
+    invite.className = "hidden";
+    invite.innerHTML = `<span>New here?</span> <b>▶ Take the story tour</b> <i title="Dismiss">✕</i>`;
+    document.getElementById("container").appendChild(invite);
+    let chapters = [], idx = 0, collapsed = false;
+    const api = { active: false };
+    function applyViewOffset() {
+      const W = container.clientWidth, H = container.clientHeight;
+      const cover = api.active ? card.offsetHeight + 62 : 0;
+      const shift = Math.round(Math.min(cover, H * 0.6) / 2);
+      if (shift > 0) camera.setViewOffset(W, H, 0, shift, W, H);
+      else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      return { H, free: Math.max(H - cover - 90, 120) };
+    }
+    function frame(obj) {
+      const { H, free } = applyViewOffset();
+      const sphere = new Box3().setFromObject(obj).getBoundingSphere(new Sphere());
+      const r = obj.isMesh ? Math.max(sphere.radius * 2.4, 9) : Math.max(sphere.radius, 2.5);
+      const vfov = MathUtils.degToRad(camera.fov);
+      const fitV = 2 * Math.atan(Math.tan(vfov / 2) * free / H);
+      const fitH = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+      const dist = Math.min(r / Math.sin(Math.min(fitV, fitH) / 2) * 1.08, controls.maxDistance * 0.9);
+      const dir = camera.position.clone().sub(controls.target).setY(0);
+      if (dir.lengthSq() < 1e-6) dir.set(1, 0, 1);
+      dir.normalize();
+      const elev = 0.47;
+      const pos = sphere.center.clone().addScaledVector(dir, dist * Math.cos(elev));
+      pos.y = sphere.center.y + dist * Math.sin(elev);
+      animateCam(camera.position.clone(), controls.target.clone(), pos, sphere.center.clone(), 1100);
+    }
+    function show() {
+      const c = chapters[idx];
+      card.innerHTML = `
+      <div class="sc-head"><span class="sc-step">Chapter ${idx + 1} of ${chapters.length}</span><span class="sc-tools"><button class="sc-min" title="${collapsed ? "Show text" : "Hide text to see more"}">${collapsed ? "▴" : "▾"}</button><button class="sc-close" title="End tour (Esc)">✕</button></span></div>
+      <div class="sc-title">${c.title}</div>
+      <div class="sc-body">${c.html}</div>
+      <div class="sc-nav">
+        <button class="sc-prev" ${idx === 0 ? "disabled" : ""}>◀ Back</button>
+        <div class="sc-dots">${chapters.map((_, i) => `<span class="${i === idx ? "on" : ""}"></span>`).join("")}</div>
+        <button class="sc-next">${idx === chapters.length - 1 ? "Finish ✓" : "Next ▶"}</button>
+      </div>`;
+      card.classList.toggle("collapsed", collapsed);
+      card.querySelector(".sc-close").onclick = () => api.stop();
+      card.querySelector(".sc-min").onclick = () => {
+        collapsed = !collapsed;
+        show();
+      };
+      card.querySelector(".sc-prev").onclick = () => api.go(-1);
+      card.querySelector(".sc-next").onclick = () => idx === chapters.length - 1 ? api.stop() : api.go(1);
+      removeGlowMeshes(selectGlowMeshes);
+      selectedMesh = null;
+      if (c.target) {
+        if (c.target.isMesh) {
+          const g = addGlowOverlay(c.target, SELECT_COLOR);
+          if (g) selectGlowMeshes.push(g);
+        }
+        effects.highlight(c.target);
+        frame(c.target);
+      } else {
+        effects.highlight(null);
+        frame(cityRoot);
+      }
+    }
+    api.start = () => {
+      if (!cityRoot) return;
+      chapters = buildChapters(effects.buildings, cityRoot);
+      if (!chapters.length) return;
+      idx = 0;
+      api.active = true;
+      document.body.classList.add("touring");
+      clearHover();
+      hideTooltip();
+      closeDetailPanel();
+      controls.autoRotate = false;
+      invite.classList.add("hidden");
+      store.set("toured", "1");
+      card.classList.remove("hidden");
+      show();
+    };
+    api.go = (d) => {
+      const n = Math.min(Math.max(idx + d, 0), chapters.length - 1);
+      if (n !== idx) {
+        idx = n;
+        show();
+      }
+    };
+    api.stop = () => {
+      if (!api.active) return;
+      api.active = false;
+      document.body.classList.remove("touring");
+      card.classList.add("hidden");
+      applyViewOffset();
+      effects.highlight(null);
+      clearSelection();
+      lastInteraction = clock.getElapsedTime();
+    };
+    api.relayout = () => {
+      if (api.active) applyViewOffset();
+    };
+    api.offer = () => {
+      if (store.get("toured", "0") === "1") return;
+      setTimeout(() => {
+        if (!api.active && cityRoot) invite.classList.remove("hidden");
+      }, 3200);
+    };
+    invite.addEventListener("click", (e) => {
+      if (e.target.tagName === "I") {
+        invite.classList.add("hidden");
+        store.set("toured", "1");
+        return;
+      }
+      api.start();
+    });
+    return api;
+  })();
+  document.getElementById("btn-tour").addEventListener("click", () => tour.active ? tour.stop() : tour.start());
   function animate() {
     requestAnimationFrame(animate);
-    if (!insideViewActive) {
-      const now2 = clock.getElapsedTime();
-      if (autoOrbitEnabled && cityInfo && !effects.isRising && !camAnimating && !selectedMesh && now2 - lastInteraction > IDLE_ORBIT_AFTER) controls.autoRotate = true;
-      controls.update();
-      effects.update(now2);
-      atmosphere.update(now2);
-      if (++hoverTick % 3 === 0) doHoverRaycast();
-      atmosphere.render();
-      minimap.render();
-    }
-  }
-  function nodeIcon(t) {
-    return { class: "🏛", abstractClass: "🔷", interface: "📋", method: "⚙", function: "⚙", property: "▪", attribute: "▪", field: "▪", constructor: "🔧", module: "📦" }[t] || "◆";
-  }
-  function typeBadge(t) {
-    const m = { class: ["CLASS", "#3b82f6"], abstractClass: ["ABSTRACT", "#8b5cf6"], interface: ["INTERFACE", "#06b6d4"], method: ["METHOD", "#10b981"], function: ["FUNC", "#10b981"], constructor: ["CTOR", "#f59e0b"], property: ["PROP", "#6b7280"], attribute: ["ATTR", "#6b7280"], field: ["FIELD", "#6b7280"] };
-    const [l, c] = m[t] || ["NODE", "#6b7280"];
-    return `<span class="type-badge" style="background:${c}22;color:${c};border-color:${c}44">${l}</span>`;
+    const now2 = clock.getElapsedTime();
+    if (autoOrbitEnabled && cityInfo && !effects.isRising && !camAnimating && !selectedMesh && !tour.active && now2 - lastInteraction > IDLE_ORBIT_AFTER) controls.autoRotate = true;
+    controls.update();
+    effects.update(now2);
+    atmosphere.update(now2);
+    if (++hoverTick % 3 === 0) doHoverRaycast();
+    atmosphere.render();
+    minimap.render();
   }
   function typeStrip(node) {
     const MAP = {
-      class: { label: "CLASS", desc: "A blueprint — objects are created from this", icon: "🏛", color: "#3b82f6" },
-      abstractClass: { label: "ABSTRACT CLASS", desc: "Cannot be created directly — must be extended first", icon: "🔷", color: "#8b5cf6" },
-      interface: { label: "INTERFACE", desc: "A contract — any class that implements it must follow these rules", icon: "📋", color: "#06b6d4" },
-      method: { label: "METHOD", desc: "A function that belongs to a class", icon: "⚙", color: "#10b981" },
+      class: { label: "CLASS", desc: "A company — its floors are departments (methods)", icon: "🏛", color: "#3b82f6" },
+      abstractClass: { label: "ABSTRACT CLASS", desc: "A franchise template — only its branches open for business", icon: "🔷", color: "#8b5cf6" },
+      interface: { label: "INTERFACE", desc: "A licence — holders must run all of its departments", icon: "📋", color: "#06b6d4" },
+      method: { label: "METHOD", desc: "A department — one floor of the company", icon: "⚙", color: "#10b981" },
       function: { label: "FUNCTION", desc: "A standalone block of reusable logic", icon: "⚙", color: "#10b981" },
-      constructor: { label: "CONSTRUCTOR", desc: "Runs automatically when a new object is created", icon: "🔧", color: "#f59e0b" },
-      property: { label: "PROPERTY", desc: "Data stored inside this class", icon: "▪", color: "#64748b" },
-      attribute: { label: "PROPERTY", desc: "Data stored inside this class", icon: "▪", color: "#64748b" },
-      field: { label: "FIELD", desc: "Data stored inside this class", icon: "▪", color: "#64748b" }
+      constructor: { label: "CONSTRUCTOR", desc: "The opening-day setup crew — runs when a new object is created", icon: "🔧", color: "#f59e0b" },
+      property: { label: "PROPERTY", desc: "Equipment / records the company keeps", icon: "▪", color: "#64748b" },
+      attribute: { label: "PROPERTY", desc: "Equipment / records the company keeps", icon: "▪", color: "#64748b" },
+      field: { label: "FIELD", desc: "Equipment / records the company keeps", icon: "▪", color: "#64748b" }
     };
     const resolvedType = node.isAbstract && node.type === "class" ? "abstractClass" : node.type;
     const info = MAP[resolvedType] || { label: (node.type || "NODE").toUpperCase(), desc: "", icon: "◆", color: "#6b7280" };
@@ -30136,24 +30522,25 @@
   }
   function indicatorStrip(indicatorType, lesson, extra) {
     const MAP = {
-      constructor: { label: "CONSTRUCTOR MARKER", desc: "This method initialises a new object when created", icon: "🔧", color: "#f59e0b" },
-      override: { label: "OVERRIDE MARKER", desc: "This method replaces a version inherited from a parent class", icon: "🔀", color: "#00e5c8" },
-      "polymorphism-override": { label: "OVERRIDE MARKER", desc: "This method replaces a version inherited from a parent class", icon: "🔀", color: "#00e5c8" },
-      virtual: { label: "VIRTUAL METHOD MARKER", desc: "Parent class says: subclasses are allowed to replace this method", icon: "◈", color: "#f59e0b" },
-      "polymorphism-virtual": { label: "VIRTUAL METHOD MARKER", desc: "Parent class says: subclasses are allowed to replace this method", icon: "◈", color: "#f59e0b" },
-      abstract: { label: "ABSTRACT METHOD MARKER", desc: "No body here — subclasses MUST implement this method themselves", icon: "◇", color: "#8b5cf6" },
-      "polymorphism-abstract": { label: "ABSTRACT METHOD MARKER", desc: "No body here — subclasses MUST implement this method themselves", icon: "◇", color: "#8b5cf6" },
-      "access-public": { label: "PUBLIC ACCESS", desc: "Anyone can call this — fully open", icon: "🌐", color: "#10b981" },
-      "access-protected": { label: "PROTECTED ACCESS", desc: "Only this class and its subclasses can call this", icon: "🛡", color: "#f59e0b" },
-      "access-private": { label: "PRIVATE ACCESS", desc: "Only this class itself can use this — hidden from outside", icon: "🔒", color: "#ef4444" },
+      constructor: { label: "SETUP CREW · CONSTRUCTOR", desc: "Runs first whenever a new object is created", icon: "🔧", color: "#f59e0b" },
+      override: { label: "RENOVATED · OVERRIDE", desc: "Inherited from head office, then rebuilt to work its own way", icon: "🔀", color: "#00e5c8" },
+      "polymorphism-override": { label: "RENOVATED · OVERRIDE", desc: "Inherited from head office, then rebuilt to work its own way", icon: "🔀", color: "#00e5c8" },
+      virtual: { label: "MAY RENOVATE · VIRTUAL", desc: "Head office says: branches may rebuild this department", icon: "◈", color: "#f59e0b" },
+      "polymorphism-virtual": { label: "MAY RENOVATE · VIRTUAL", desc: "Head office says: branches may rebuild this department", icon: "◈", color: "#f59e0b" },
+      abstract: { label: "SCAFFOLDING · ABSTRACT", desc: "Empty department — every branch MUST build it", icon: "◇", color: "#8b5cf6" },
+      "polymorphism-abstract": { label: "SCAFFOLDING · ABSTRACT", desc: "Empty department — every branch MUST build it", icon: "◇", color: "#8b5cf6" },
+      "access-public": { label: "OPEN TO THE PUBLIC", desc: "Public — any code can use this department", icon: "🌐", color: "#10b981" },
+      "access-protected": { label: "FAMILY ONLY", desc: "Protected — this company and its branches only", icon: "🛡", color: "#f59e0b" },
+      "access-private": { label: "STAFF ONLY", desc: "Private — only code inside this company", icon: "🔒", color: "#ef4444" },
       "inheritance-roof": { label: "INHERITANCE ROOF", desc: "", icon: "🏠", color: "#a78bfa" },
-      "inheritance-stripe": { label: "INHERITANCE STRIPE", desc: "", icon: "▬", color: "#a78bfa" }
+      "inheritance-stripe": { label: "INHERITANCE STRIPE", desc: "", icon: "▬", color: "#a78bfa" },
+      inherited: { label: "FROM HEAD OFFICE · INHERITED", desc: "This branch got this department free from its parent class", icon: "⬇", color: "#00aaff" }
     };
     let info = MAP[indicatorType] || { label: indicatorType.toUpperCase(), desc: "", icon: "◆", color: (lesson == null ? void 0 : lesson.color) || "#6b7280" };
     if (indicatorType === "inheritance-roof" || indicatorType === "inheritance-stripe") {
       const family = (extra == null ? void 0 : extra.familyRoot) ? `the <b>${extra.familyRoot}</b>` : "an";
       const shape = (extra == null ? void 0 : extra.roofShape) ? ` (${extra.roofShape} style)` : "";
-      info = { ...info, desc: `This building is part of ${family} inheritance family${shape}. All buildings with this same colour roof and stripes inherit from the same base class.` };
+      info = { ...info, desc: `Part of ${family} family business${shape}. Every building with this roof colour is the head office or one of its branches.` };
     }
     return `<div class="ts-indicator-strip" style="border-left:3px solid ${info.color};background:${info.color}18">
     <div class="ts-indicator-label" style="color:${info.color}">${info.icon} ${info.label}</div>
@@ -30169,366 +30556,11 @@
     if (m.access === "private" || (m.modifiers || []).includes("private")) return "🔒";
     return "⚙";
   }
-  function accessIcon(a) {
-    return { private: "🔒", protected: "🛡", public: "🌐" }[a] || "🌐";
-  }
-  let insideViewActive = false;
-  let insideScene = null;
-  let insideRenderer = null;
-  let insideCamera = null;
-  let insideControls = null;
-  let insideRooms = [];
-  let insideAnimId = null;
-  let outsideCamera = { pos: new Vector3(), target: new Vector3() };
-  const ACC = {
-    public: { bg: 675103, border: 2278750, glow: 4906624, label: "#4ade80", name: "Public" },
-    protected: { bg: 4861440, border: 16096779, glow: 16498468, label: "#fbbf24", name: "Protected" },
-    private: { bg: 5048842, border: 15680580, glow: 16281969, label: "#f87171", name: "Private" }
-  };
-  function makeLabel(text, color, size) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 64;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, 512, 64);
-    ctx.font = `${size}px Arial`;
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    let txt = text;
-    while (ctx.measureText(txt).width > 490 && txt.length > 4) txt = txt.slice(0, -2) + "…";
-    ctx.fillText(txt, 256, 32);
-    const tex = new CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    const mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: true });
-    const spr = new Sprite(mat);
-    return spr;
-  }
-  function buildInsideScene(node) {
-    const s = new Scene();
-    s.background = new Color(857382);
-    s.add(new AmbientLight(16777215, 1.2));
-    const sun = new DirectionalLight(16777215, 0.8);
-    sun.position.set(5, 20, 10);
-    s.add(sun);
-    const fill = new DirectionalLight(11393279, 0.5);
-    fill.position.set(-10, 5, -5);
-    s.add(fill);
-    const methods = (node.children || []).filter((m) => m.type === "method" || m.type === "function");
-    const props = (node.members || []).filter((p) => ["property", "attribute", "field"].includes(p.type));
-    const CARD_W = 7, CARD_D = 5, CARD_H = 0.15;
-    const GAP_X = 2.5, GAP_Z = 2.5;
-    const COLS = 3;
-    const rows = Math.ceil(methods.length / COLS);
-    const totalW = COLS * CARD_W + (COLS - 1) * GAP_X;
-    const totalD = rows * CARD_D + (rows - 1) * GAP_Z;
-    const floor = new Mesh(
-      new BoxGeometry(totalW + 8, 0.12, totalD + 10),
-      new MeshLambertMaterial({ color: 1384240 })
-    );
-    floor.position.set(totalW / 2 - CARD_W / 2, -0.06, totalD / 2 - CARD_D / 2);
-    s.add(floor);
-    const hdr = new Mesh(
-      new BoxGeometry(totalW + 4, 0.15, 3.5),
-      new MeshLambertMaterial({ color: 1977669 })
-    );
-    hdr.position.set(totalW / 2 - CARD_W / 2, 0, -CARD_D - 2);
-    s.add(hdr);
-    const typeIcon = node.type === "abstractClass" ? "🔷" : node.type === "interface" ? "📋" : "🏛";
-    const titleSpr = makeLabel(`${typeIcon}  ${node.name}`, "#f1f5f9", 42);
-    titleSpr.position.set(totalW / 2 - CARD_W / 2, 1.8, -CARD_D - 2);
-    titleSpr.scale.set(9, 1.8, 1);
-    s.add(titleSpr);
-    const typeText = node.type === "abstractClass" ? "ABSTRACT CLASS — cannot be instantiated directly" : node.type === "interface" ? `INTERFACE — all ${methods.length} methods must be implemented` : `CLASS — ${methods.length} method${methods.length !== 1 ? "s" : ""}  ·  ${props.length} propert${props.length !== 1 ? "ies" : "y"}`;
-    const typeSpr = makeLabel(typeText, "#64748b", 26);
-    typeSpr.position.set(totalW / 2 - CARD_W / 2, 1, -CARD_D - 2);
-    typeSpr.scale.set(9, 1.1, 1);
-    s.add(typeSpr);
-    if ((node.inherits || []).length) {
-      const inhSpr = makeLabel(`extends ${node.inherits.join(", ")}`, "#a78bfa", 24);
-      inhSpr.position.set(totalW / 2 - CARD_W / 2, 0.3, -CARD_D - 2);
-      inhSpr.scale.set(8, 1, 1);
-      s.add(inhSpr);
-    }
-    [
-      ["🌐 Public — open door", "#4ade80", -2],
-      ["🛡 Protected — half open", "#fbbf24", 0],
-      ["🔒 Private — locked", "#f87171", 2]
-    ].forEach(([txt, col, ox]) => {
-      const lg = makeLabel(txt, col, 22);
-      lg.position.set(ox * 3.5, 0.5, totalD + 3);
-      lg.scale.set(6.5, 1, 1);
-      s.add(lg);
-    });
-    const roomMeshes = [];
-    methods.forEach((method, idx) => {
-      const col = idx % COLS;
-      const row = Math.floor(idx / COLS);
-      const cx = col * (CARD_W + GAP_X);
-      const cz = row * (CARD_D + GAP_Z);
-      const access = method.access || "public";
-      const pal = ACC[access] || ACC.public;
-      const isConst = method.isConstructor;
-      const isOver = !!method.overrides;
-      const isAbs = !!method.isAbstract;
-      const isVirt = !!method.isVirtual;
-      const cardMat = new MeshLambertMaterial({ color: pal.bg });
-      const card = new Mesh(new BoxGeometry(CARD_W, CARD_H, CARD_D), cardMat);
-      card.position.set(cx, 0, cz);
-      s.add(card);
-      const borderMat = new MeshBasicMaterial({ color: pal.border });
-      [
-        [CARD_W, 0.22, 0.18, cx, 0.16, cz - CARD_D / 2],
-        // front
-        [CARD_W, 0.22, 0.18, cx, 0.16, cz + CARD_D / 2],
-        // back
-        [0.18, 0.22, CARD_D, cx - CARD_W / 2, 0.16, cz],
-        // left
-        [0.18, 0.22, CARD_D, cx + CARD_W / 2, 0.16, cz]
-      ].forEach(([w, h, d, x, y, z]) => {
-        const bar = new Mesh(new BoxGeometry(w, h, d), borderMat);
-        bar.position.set(x, y, z);
-        s.add(bar);
-      });
-      const doorH = 1.2, doorW = 0.5;
-      const doorMat = new MeshLambertMaterial({ color: pal.border });
-      const doorBody = new Mesh(new BoxGeometry(doorW, doorH, 0.12), doorMat);
-      const angle = access === "private" ? 0 : access === "protected" ? Math.PI * 0.3 : Math.PI * 0.55;
-      const pivot = new Group();
-      pivot.position.set(cx - CARD_W / 2 + 0.25, doorH / 2 + 0.15, cz - CARD_D / 2 + 0.06);
-      doorBody.position.set(doorW / 2, 0, 0);
-      pivot.add(doorBody);
-      pivot.rotation.y = -angle;
-      s.add(pivot);
-      const frameMat = new MeshBasicMaterial({ color: pal.glow });
-      const topFrame = new Mesh(new BoxGeometry(doorW + 0.2, 0.12, 0.14), frameMat);
-      topFrame.position.set(cx - CARD_W / 2 + 0.5, doorH + 0.15, cz - CARD_D / 2 + 0.06);
-      s.add(topFrame);
-      const glow = new PointLight(pal.glow, 0.6, 6);
-      glow.position.set(cx, 1.5, cz);
-      s.add(glow);
-      const hitbox = new Mesh(
-        new BoxGeometry(CARD_W, 1.5, CARD_D),
-        new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-      );
-      hitbox.position.set(cx, 0.75, cz);
-      hitbox.userData.isRoom = true;
-      hitbox.userData.node = method;
-      hitbox.userData.ownerName = node.name;
-      hitbox.userData.access = access;
-      s.add(hitbox);
-      roomMeshes.push(hitbox);
-      const icon = isConst ? "🔧" : isAbs ? "◇" : isOver ? "🔀" : isVirt ? "◈" : "";
-      const nameSpr = makeLabel(`${icon} ${method.name}()`, "#f1f5f9", 34);
-      nameSpr.position.set(cx, 1.6, cz - 0.5);
-      nameSpr.scale.set(7, 1.3, 1);
-      s.add(nameSpr);
-      const accSpr = makeLabel(`${access === "private" ? "🔒" : access === "protected" ? "🛡" : "🌐"} ${pal.name}`, pal.label, 26);
-      accSpr.position.set(cx, 1.05, cz - 0.5);
-      accSpr.scale.set(5.5, 1, 1);
-      s.add(accSpr);
-      const params = (method.parameters || []).join(", ");
-      if (params) {
-        const paramSpr = makeLabel(`(${params})`, "#64748b", 22);
-        paramSpr.position.set(cx, 0.6, cz - 0.5);
-        paramSpr.scale.set(6.5, 0.9, 1);
-        s.add(paramSpr);
-      }
-      if (isOver) {
-        const ovSpr = makeLabel(`↑ overrides ${method.overrides}`, "#34d399", 22);
-        ovSpr.position.set(cx, 0.18, cz - 0.5);
-        ovSpr.scale.set(6.5, 0.9, 1);
-        s.add(ovSpr);
-      }
-      if (isAbs) {
-        const abSpr = makeLabel("must be implemented by subclass", "#818cf8", 22);
-        abSpr.position.set(cx, 0.18, cz - 0.5);
-        abSpr.scale.set(6.5, 0.9, 1);
-        s.add(abSpr);
-      }
-      const cx2 = method.complexity || 1;
-      const cxColor = cx2 > 5 ? 15680580 : cx2 > 2 ? 16096779 : 2278750;
-      const cxBlock = new Mesh(
-        new BoxGeometry(0.45, cx2 * 0.22 + 0.1, 0.45),
-        new MeshLambertMaterial({ color: cxColor, emissive: cxColor, emissiveIntensity: 0.6 })
-      );
-      cxBlock.position.set(cx + CARD_W / 2 - 0.5, cx2 * 0.11 + 0.13, cz + CARD_D / 2 - 0.5);
-      s.add(cxBlock);
-      if (cx2 > 1) {
-        const cxSpr = makeLabel(`cx ${cx2}`, cx2 > 5 ? "#ef4444" : "#f59e0b", 20);
-        cxSpr.position.set(cx + CARD_W / 2 - 0.5, cx2 * 0.22 + 0.5, cz + CARD_D / 2 - 0.5);
-        cxSpr.scale.set(2.5, 0.8, 1);
-        s.add(cxSpr);
-      }
-    });
-    if (props.length) {
-      const shelfZ = rows * (CARD_D + GAP_Z) + 2;
-      const shelfW = totalW + 4;
-      const shelf = new Mesh(
-        new BoxGeometry(shelfW, 0.15, 3),
-        new MeshLambertMaterial({ color: 1977669 })
-      );
-      shelf.position.set(totalW / 2 - CARD_W / 2, 0, shelfZ);
-      s.add(shelf);
-      const propTitle = makeLabel(`📦 Properties (${props.length})`, "#94a3b8", 28);
-      propTitle.position.set(totalW / 2 - CARD_W / 2, 1.5, shelfZ);
-      propTitle.scale.set(8, 1.1, 1);
-      s.add(propTitle);
-      const perRow = 4;
-      const shown = Math.min(props.length, 8);
-      props.slice(0, shown).forEach((p, i) => {
-        const pc = i % perRow, pr = Math.floor(i / perRow);
-        const pAccess = p.access || "private";
-        const pIcon = pAccess === "private" ? "🔒" : pAccess === "protected" ? "🛡" : "📦";
-        const pSpr = makeLabel(`${pIcon} ${p.name}${p.dataType ? " : " + p.dataType : ""}`, "#64748b", 22);
-        const px2 = (pc - (perRow - 1) / 2) * 5;
-        pSpr.position.set(totalW / 2 - CARD_W / 2 + px2, 0.8 - pr * 0.7, shelfZ);
-        pSpr.scale.set(6.5, 0.9, 1);
-        s.add(pSpr);
-      });
-      if (props.length > shown) {
-        const moreSpr = makeLabel(`…and ${props.length - shown} more`, "#374151", 20);
-        moreSpr.position.set(totalW / 2 - CARD_W / 2, 0.15, shelfZ);
-        moreSpr.scale.set(5, 0.8, 1);
-        s.add(moreSpr);
-      }
-    }
-    return { scene: s, rooms: roomMeshes, totalW, totalD, rows };
-  }
-  function enterBuilding(buildingGroup) {
-    if (insideViewActive) return;
-    const node = buildingGroup.userData.node;
-    if (!node) return;
-    insideViewActive = true;
-    hideTooltip();
-    closeDetailPanel();
-    clearSelection();
-    clearHover();
-    outsideCamera.pos.copy(camera.position);
-    outsideCamera.target.copy(controls.target);
-    renderer.domElement.style.display = "none";
-    const { scene: iScene, rooms } = buildInsideScene(node);
-    insideScene = iScene;
-    insideRooms = rooms;
-    const iCanvas = document.createElement("canvas");
-    iCanvas.id = "inside-canvas";
-    iCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;z-index:10;";
-    container.appendChild(iCanvas);
-    insideRenderer = new WebGLRenderer({ canvas: iCanvas, antialias: true });
-    insideRenderer.setSize(container.clientWidth, container.clientHeight);
-    insideRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    const methods = (node.children || []).filter((m) => m.type === "method" || m.type === "function");
-    const COLS = 3, CARD_W = 7, CARD_D = 5, GAP_X = 2.5, GAP_Z = 2.5;
-    const rows = Math.ceil(methods.length / COLS);
-    const gridW = COLS * CARD_W + (COLS - 1) * GAP_X;
-    const gridD = rows * CARD_D + (rows - 1) * GAP_Z;
-    const cx = gridW / 2 - CARD_W / 2;
-    const cz = gridD / 2 - CARD_D / 2;
-    insideCamera = new PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.1, 300);
-    const dist = Math.max(gridW, gridD) * 0.85 + 8;
-    insideCamera.position.set(cx, dist * 0.8, cz + dist * 0.75);
-    insideCamera.lookAt(cx, 0, cz);
-    insideControls = new OrbitControls(insideCamera, iCanvas);
-    insideControls.target.set(cx, 0, cz);
-    insideControls.enableDamping = true;
-    insideControls.dampingFactor = 0.08;
-    insideControls.minDistance = 5;
-    insideControls.maxDistance = dist * 2;
-    insideControls.maxPolarAngle = Math.PI * 0.78;
-    insideControls.update();
-    document.getElementById("exit-inside").classList.remove("hidden");
-    const existHud = document.getElementById("inside-hud");
-    if (existHud) existHud.remove();
-    const hudEl = document.createElement("div");
-    hudEl.id = "inside-hud";
-    const tIcon = node.type === "abstractClass" ? "🔷" : node.type === "interface" ? "📋" : "🏛";
-    hudEl.innerHTML = `<div style="display:flex;align-items:center;gap:8px">
-    <span>${tIcon}</span>
-    <b style="color:#f1f5f9;font-size:14px">${node.name}</b>
-    <span style="font-size:10px;color:#818cf8;background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.3);padding:1px 8px;border-radius:4px">${node.type.toUpperCase()}</span>
-  </div>
-  <div style="font-size:11px;color:#475569;margin-top:4px">Drag to rotate · Scroll to zoom · Click any room card for lesson · ESC to exit</div>`;
-    hudEl.style.cssText = "position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(5,10,20,.92);border:1px solid rgba(99,102,241,.3);border-radius:9px;padding:9px 18px;z-index:60;backdrop-filter:blur(8px);text-align:center;pointer-events:none;white-space:nowrap;";
-    container.appendChild(hudEl);
-    const iRay = new Raycaster();
-    const iMouse = new Vector2();
-    iCanvas.addEventListener("mousemove", (e) => {
-      const r = iCanvas.getBoundingClientRect();
-      iMouse.x = (e.clientX - r.left) / r.width * 2 - 1;
-      iMouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-      iRay.setFromCamera(iMouse, insideCamera);
-      const hits = iRay.intersectObjects(insideRooms, false);
-      if (hits.length) {
-        const ud = hits[0].object.userData;
-        if (ud.isRoom && ud.node) {
-          const m = ud.node;
-          const acc = ud.access || m.access || "public";
-          const aIcon = acc === "private" ? "🔒" : acc === "protected" ? "🛡" : "🌐";
-          tooltipEl.innerHTML = `<div class="tt-header">⚙ <b>${m.name}()</b></div>
-          <div class="tt-owner">↳ in <b>${ud.ownerName || ""}</b></div>
-          <div class="tt-body">${aIcon} <b>${acc}</b>${m.overrides ? " · overrides <b>" + m.overrides + "</b>" : ""}${m.isConstructor ? " · constructor" : ""}</div>
-          <div class="tt-hint">Click for full OOP lesson</div>`;
-          tooltipEl.classList.remove("hidden");
-          tooltipEl.style.left = Math.min(e.clientX + 16, window.innerWidth - 270) + "px";
-          tooltipEl.style.top = Math.min(e.clientY + 16, window.innerHeight - 130) + "px";
-          iCanvas.style.cursor = "pointer";
-        }
-      } else {
-        tooltipEl.classList.add("hidden");
-        iCanvas.style.cursor = "default";
-      }
-    });
-    iCanvas.addEventListener("click", (e) => {
-      const r = iCanvas.getBoundingClientRect();
-      iMouse.x = (e.clientX - r.left) / r.width * 2 - 1;
-      iMouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-      iRay.setFromCamera(iMouse, insideCamera);
-      const hits = iRay.intersectObjects(insideRooms, false);
-      if (hits.length) {
-        const ud = hits[0].object.userData;
-        if (ud.isRoom && ud.node) {
-          tooltipEl.classList.add("hidden");
-          openDetailPanel(ud.node, ud.ownerName, null, { indicatorType: null });
-        }
-      }
-    });
-    function animateInside() {
-      insideAnimId = requestAnimationFrame(animateInside);
-      insideControls.update();
-      insideRenderer.render(insideScene, insideCamera);
-    }
-    animateInside();
-  }
-  function exitBuilding() {
-    if (!insideViewActive) return;
-    if (insideAnimId) {
-      cancelAnimationFrame(insideAnimId);
-      insideAnimId = null;
-    }
-    if (insideRenderer) {
-      insideRenderer.dispose();
-      insideRenderer = null;
-    }
-    const iCanvas = document.getElementById("inside-canvas");
-    if (iCanvas) iCanvas.remove();
-    const hud = document.getElementById("inside-hud");
-    if (hud) hud.remove();
-    renderer.domElement.style.display = "block";
-    insideViewActive = false;
-    insideRooms = [];
-    insideScene = null;
-    document.getElementById("exit-inside").classList.add("hidden");
-    hideTooltip();
-  }
-  window.exitBuilding = exitBuilding;
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && insideViewActive) exitBuilding();
-  });
-  window.addEventListener("resize", () => {
-    if (insideCamera && insideRenderer) {
-      insideCamera.aspect = container.clientWidth / container.clientHeight;
-      insideCamera.updateProjectionMatrix();
-      insideRenderer.setSize(container.clientWidth, container.clientHeight);
+    if (tour.active) {
+      if (e.key === "Escape") tour.stop();
+      else if (e.key === "ArrowRight") tour.go(1);
+      else if (e.key === "ArrowLeft") tour.go(-1);
     }
   });
   buildFilterPanel();

@@ -1,11 +1,12 @@
 /**
  * CityEffects — motion and life layered on top of the city built by CodeCityVisualizer:
- * rise-from-the-ground build animation, lit windows at night, drifting chimney smoke,
+ * rise-from-the-ground build animation, night lighting for windows, drifting chimney smoke,
  * light pulses along inheritance ridges / composition walkways, and a hover spotlight.
  * Nothing here changes what a building encodes (sizes and colours stay as generated).
  */
 
 import * as THREE from "three";
+import { WINDOW_GLASS } from "./CodeCityVisualizer.js";
 
 const RISE_SPREAD = 1.4;   // seconds between the first and last building starting to rise
 const RISE_TIME   = 0.9;   // seconds each object takes to rise
@@ -14,32 +15,9 @@ const easeOutBack = (k) => { const c = 1.2; return 1 + (c + 1) * (k - 1) ** 3 + 
 
 function markFx(obj) { obj.traverse(o => { o.userData.fx = true; }); return obj; }
 
-// A handful of random window patterns, shared by all floors (used as emissiveMap)
-function makeWindowTextures(count) {
-  const out = [];
-  for (let n = 0; n < count; n++) {
-    const cv = document.createElement("canvas");
-    cv.width = 128; cv.height = 32;
-    const ctx = cv.getContext("2d");
-    ctx.fillStyle = "#4d4d4d";               // wall: keeps roughly the original glow level
-    ctx.fillRect(0, 0, 128, 32);
-    const cols = 6, gap = 128 / cols;
-    for (let i = 0; i < cols; i++) {
-      const lit = Math.random() < 0.7;
-      ctx.fillStyle = lit ? (Math.random() < 0.3 ? "#fff3cf" : "#ffffff") : "#1f1f1f";
-      ctx.fillRect(i * gap + gap * 0.22, 9, gap * 0.56, 15);
-    }
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.NoColorSpace;
-    out.push(tex);
-  }
-  return out;
-}
-
 export class CityEffects {
   constructor(scene) {
     this.scene = scene;
-    this.windowTextures = makeWindowTextures(5);
     this.fxGroup = markFx(new THREE.Group());
     scene.add(this.fxGroup);
     this._buildHoverBeam();
@@ -51,7 +29,6 @@ export class CityEffects {
     this.rising = [];
     this.riseStart = 0;
     this.riseEnd = 0;
-    this.floors = [];
     this.puffs = [];
     this.rings = [];
     this.pulses.forEach(p => { p.mesh.geometry.dispose(); p.mesh.material.dispose(); this.fxGroup.remove(p.mesh); });
@@ -76,11 +53,6 @@ export class CityEffects {
     root.traverse(o => {
       const ud = o.userData;
       if (ud.isBuilding && ud.node) this.buildings.push(o);
-      if (ud.isMainFloorMesh && o.material && !Array.isArray(o.material)) {
-        o.userData._origEmissiveIntensity = o.material.emissiveIntensity;
-        o.userData._windowTex = this.windowTextures[Math.floor(Math.random() * this.windowTextures.length)];
-        this.floors.push(o);
-      }
       if (ud.instantiationPuff) { o.userData._seed = Math.random(); this.puffs.push(o); }
       if (ud.instantiationChimney && o.geometry?.type === "TorusGeometry") this.rings.push(o);
       if (ud.inheritanceRidge) this._addPulse(o, "ridge");
@@ -161,14 +133,12 @@ export class CityEffects {
     this.beam.visible = this.ring.visible = true;
   }
 
+  /** At night public windows glow warm, frosted ones glow faintly, private floors stay dark. */
   setNight(night) {
     this.night = night;
-    this.floors.forEach(f => {
-      const m = f.material;
-      m.emissiveMap = night ? f.userData._windowTex : null;
-      m.emissiveIntensity = night ? 1.0 : f.userData._origEmissiveIntensity;
-      m.needsUpdate = true;
-    });
+    WINDOW_GLASS.public.color.setHex(night ? 0xffd98a : 0x9fd8ff);
+    WINDOW_GLASS.protected.color.setHex(night ? 0xb8c2d8 : 0xe8eef6);
+    WINDOW_GLASS.protected.opacity = night ? 0.75 : 0.55;
   }
 
   update(now) {

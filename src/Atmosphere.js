@@ -183,7 +183,11 @@ export class Atmosphere {
 
   _buildComposer() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
-    this.composer = new EffectComposer(this.renderer);
+    // Post-processing skips the canvas's built-in antialiasing, so give the composer its own
+    // multisampled target — otherwise thin edges and windows shimmer when seen from afar
+    const pr = this.renderer.getPixelRatio();
+    const target = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.7, 0.45, 0.8);
     this.composer.addPass(this.bloom);
